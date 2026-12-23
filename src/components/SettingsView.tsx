@@ -368,11 +368,11 @@ export function SettingsView({
       </div>
 
       {/* AI Provider config */}
-      <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F141F] p-3.5 sm:p-5 space-y-4 sm:space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
+      <section className="rounded-xl border border-slate-200 dark:border-[rgba(244,244,245,0.08)] bg-white dark:bg-[#18181b] p-3.5 sm:p-5 space-y-4 sm:space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 pb-3 border-b border-slate-200 dark:border-[rgba(244,244,245,0.08)]">
           <div className="space-y-0.5">
             <div className="flex items-center gap-1.5">
-              <KeyRound className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+              <KeyRound className="w-4 h-4 text-amber-600 dark:text-amber-500 shrink-0" />
               <h2 className="text-[13px] sm:text-sm font-semibold text-slate-900 dark:text-slate-100 leading-snug">
                 سرویس هوش مصنوعی و کلیدهای API شخصی
               </h2>
@@ -385,7 +385,7 @@ export function SettingsView({
           <button
             type="button"
             onClick={() => openGuide()}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:px-3.5 rounded-lg border border-indigo-500/40 bg-indigo-50/80 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 text-[11.5px] sm:text-xs font-medium cursor-pointer transition-colors whitespace-nowrap shrink-0"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:px-3.5 rounded-lg border border-amber-500/40 bg-amber-50/80 dark:bg-amber-500/10 hover:bg-amber-100 dark:hover:bg-amber-500/15 text-amber-700 dark:text-amber-400 text-[11.5px] sm:text-xs font-medium cursor-pointer transition-colors whitespace-nowrap shrink-0"
           >
             <BookOpen className="w-3.5 h-3.5 shrink-0" />
             <span>راهنمای مرحله‌به‌مرحله دریافت و ست کردن کلید</span>
@@ -422,8 +422,8 @@ export function SettingsView({
                   }}
                   className={`flex flex-col items-start gap-1 rounded-xl border px-3 py-2.5 text-right transition-colors cursor-pointer min-h-[54px] ${
                     active
-                      ? 'border-indigo-500 bg-indigo-50/80 dark:bg-indigo-950/35 ring-1 ring-indigo-500/20'
-                      : 'border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/30 hover:bg-slate-100/70 dark:hover:bg-slate-900'
+                      ? 'border-amber-500 bg-amber-50/80 dark:bg-amber-500/10 ring-1 ring-amber-500/20'
+                      : 'border-slate-200 dark:border-[rgba(244,244,245,0.08)] bg-slate-50/40 dark:bg-[#121214]/30 hover:bg-slate-100/70 dark:hover:bg-slate-900'
                   }`}
                 >
                   <div className="w-full flex items-center justify-between gap-1.5">
@@ -435,7 +435,7 @@ export function SettingsView({
                         isReady
                           ? 'bg-emerald-500'
                           : active
-                          ? 'bg-indigo-500'
+                          ? 'bg-amber-500'
                           : 'bg-slate-300 dark:bg-slate-700'
                       }`}
                     />
@@ -462,7 +462,7 @@ export function SettingsView({
         </div>
 
         {/* Selected Provider Panel */}
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/35 p-3.5 sm:p-4 space-y-3.5">
+        <div className="rounded-xl border border-slate-200 dark:border-[rgba(244,244,245,0.08)] bg-slate-50/60 dark:bg-[#121214]/35 p-3.5 sm:p-4 space-y-3.5">
           {settings.provider === 'server_gemini' ? (
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="space-y-1 min-w-0">
@@ -500,7 +500,7 @@ export function SettingsView({
                 <button
                   type="button"
                   onClick={() => openGuide()}
-                  className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+                  className="text-[11px] font-medium text-amber-600 dark:text-amber-500 hover:underline cursor-pointer"
                 >
                   این کلید را از کجا بگیرم؟
                 </button>
@@ -558,7 +558,7 @@ export function SettingsView({
                       }
                     }}
                     placeholder={selectedProviderMeta?.keyPlaceholder || 'Paste your API key here...'}
-                    className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 pl-10 pr-3.5 py-2.5 text-xs font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.1)] bg-white dark:bg-[#121214] pl-10 pr-3.5 py-2.5 text-xs font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-amber-500"
                   />
                   <button
                     type="button"
@@ -574,7 +574,7 @@ export function SettingsView({
                     type="button"
                     onClick={handleClearActiveKey}
                     aria-label="پاک کردن کلید API این سرویس"
-                    className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-500 hover:text-red-600 dark:hover:text-red-400 hover:border-red-300 dark:hover:border-red-900 cursor-pointer shrink-0"
+                    className="p-2.5 rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.1)] bg-white dark:bg-[#121214] text-slate-500 hover:text-red-600 dark:hover:text-red-400 hover:border-red-300 dark:hover:border-red-900 cursor-pointer shrink-0"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -620,7 +620,7 @@ export function SettingsView({
                         setTestResult(null);
                         flashSaved('کلید به سرویس صحیح منتقل شد.');
                       }}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-[11px] font-medium cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-[#121214] text-[11px] font-medium cursor-pointer"
                     >
                       <Check className="w-3.5 h-3.5" />
                       <span>انتقال خودکار کلید به سرویس درست</span>
@@ -636,7 +636,7 @@ export function SettingsView({
             <button
               type="button"
               onClick={handleSaveCurrentKey}
-              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-900 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white text-white dark:text-slate-900 text-[12.5px] sm:text-sm font-medium cursor-pointer whitespace-nowrap shrink-0"
+              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.1)] bg-slate-900 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white text-white dark:text-slate-900 text-[12.5px] sm:text-sm font-medium cursor-pointer whitespace-nowrap shrink-0"
             >
               <Save className="w-4 h-4" />
               <span>ذخیره کلید</span>
@@ -646,7 +646,7 @@ export function SettingsView({
               type="button"
               disabled={testing}
               onClick={handleTest}
-              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-[12.5px] sm:text-sm font-medium cursor-pointer whitespace-nowrap shrink-0"
+              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-[#121214] font-semibold text-[12.5px] sm:text-sm font-medium cursor-pointer whitespace-nowrap shrink-0"
             >
               {testing ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -677,7 +677,7 @@ export function SettingsView({
         </div>
 
         {/* Collapsible optional rows */}
-        <div className="divide-y divide-slate-200/80 dark:divide-slate-800/80 border-t border-slate-200/80 dark:border-slate-800/80">
+        <div className="divide-y divide-slate-200/80 dark:divide-slate-800/80 border-t border-slate-200/80 dark:border-[rgba(244,244,245,0.08)]">
           {/* Advanced Model / Base URL */}
           <div className="pt-3 pb-3">
             <button
@@ -719,7 +719,7 @@ export function SettingsView({
                           setTestResult(null);
                           flashSaved(`تنظیمات ${preset.label} اعمال شد.`);
                         }}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 hover:border-indigo-500/60 text-[11px] font-medium text-slate-700 dark:text-slate-200 cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.1)] bg-slate-50 dark:bg-[#121214] hover:border-amber-500/60 text-[11px] font-medium text-slate-700 dark:text-slate-200 cursor-pointer"
                       >
                         <span>{preset.label}</span>
                       </button>
@@ -749,7 +749,7 @@ export function SettingsView({
                         )
                       }
                       placeholder={selectedProviderMeta?.defaultModel || 'model-name'}
-                      className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-xs font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="w-full rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.1)] bg-slate-50 dark:bg-[#121214] px-3 py-2 text-xs font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-amber-500"
                     />
                     {(settings.provider === 'gemini' || settings.provider === 'server_gemini') &&
                       /gemini-(1\.5|2\.0|2\.5)/i.test(settings.model.trim()) && (
@@ -784,7 +784,7 @@ export function SettingsView({
                           )
                         }
                         placeholder="https://openrouter.ai/api/v1"
-                        className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-xs font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        className="w-full rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.1)] bg-slate-50 dark:bg-[#121214] px-3 py-2 text-xs font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-amber-500"
                       />
                     </div>
                   )}
@@ -827,7 +827,7 @@ export function SettingsView({
                   <button
                     type="button"
                     onClick={() => openGuide('github')}
-                    className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer whitespace-nowrap shrink-0"
+                    className="text-[11px] font-medium text-amber-600 dark:text-amber-500 hover:underline cursor-pointer whitespace-nowrap shrink-0"
                   >
                     آموزش ساخت توکن
                   </button>
@@ -865,7 +865,7 @@ export function SettingsView({
                         }
                       }}
                       placeholder="ghp_... یا github_pat_..."
-                      className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 pl-10 pr-3 py-2 text-xs font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="w-full rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.1)] bg-slate-50 dark:bg-[#121214] pl-10 pr-3 py-2 text-xs font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-amber-500"
                     />
                     <button
                       type="button"
@@ -884,7 +884,7 @@ export function SettingsView({
                         flashSaved('توکن گیت‌هاب پاک شد.');
                       }}
                       aria-label="پاک کردن توکن گیت‌هاب"
-                      className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-500 hover:text-red-600 dark:hover:text-red-400 cursor-pointer shrink-0"
+                      className="p-2 rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.1)] bg-slate-50 dark:bg-[#121214] text-slate-500 hover:text-red-600 dark:hover:text-red-400 cursor-pointer shrink-0"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -905,7 +905,7 @@ export function SettingsView({
       </section>
 
       {/* Theme & backup */}
-      <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F141F] p-3.5 sm:p-5 space-y-4 sm:space-y-5">
+      <section className="rounded-xl border border-slate-200 dark:border-[rgba(244,244,245,0.08)] bg-white dark:bg-[#18181b] p-3.5 sm:p-5 space-y-4 sm:space-y-5">
         <div className="flex items-center justify-between gap-3 sm:gap-4">
           <div>
             <div className="flex items-center gap-1.5">
@@ -921,7 +921,7 @@ export function SettingsView({
           <button
             type="button"
             onClick={onToggleTheme}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-medium text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.1)] bg-slate-50 dark:bg-[#121214] text-xs font-medium text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/[0.06] cursor-pointer whitespace-nowrap shrink-0"
           >
             {theme === 'dark' ? (
               <>
@@ -937,7 +937,7 @@ export function SettingsView({
           </button>
         </div>
 
-        <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="pt-4 border-t border-slate-200 dark:border-[rgba(244,244,245,0.08)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-1.5">
               <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
@@ -953,7 +953,7 @@ export function SettingsView({
             <button
               type="button"
               onClick={handleExportBackup}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.1)] text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/[0.06] cursor-pointer whitespace-nowrap shrink-0"
             >
               <Download className="w-3.5 h-3.5" />
               <span>دانلود بکاپ</span>
@@ -961,7 +961,7 @@ export function SettingsView({
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.1)] text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/[0.06] cursor-pointer whitespace-nowrap shrink-0"
             >
               <Upload className="w-3.5 h-3.5" />
               <span>بازیابی</span>
@@ -976,7 +976,7 @@ export function SettingsView({
           </div>
         </div>
 
-        <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="pt-4 border-t border-slate-200 dark:border-[rgba(244,244,245,0.08)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-1.5">
               <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
@@ -999,7 +999,7 @@ export function SettingsView({
             </a>
           </div>
         </div>
-        <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="pt-4 border-t border-slate-200 dark:border-[rgba(244,244,245,0.08)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
               نصب اپلیکیشن MasirSaz (PWA)

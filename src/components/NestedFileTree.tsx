@@ -199,7 +199,7 @@ function FileIcon({ name, active }: { name: string; active: boolean }) {
           : lower.endsWith('.tsx') || lower.endsWith('.jsx')
           ? 'text-sky-500'
           : lower.endsWith('.ts') || lower.endsWith('.js')
-          ? 'text-indigo-500'
+          ? 'text-amber-500'
           : 'text-slate-400'
       }`}
     />
@@ -292,7 +292,7 @@ export function NestedFileTree({
             onClick={() => toggleFolder(node.path)}
             style={{ paddingLeft: `${depth * 14 + 6}px` }}
             title={node.path}
-            className="w-full flex items-center gap-1.5 pr-2 py-1.5 rounded-md text-left text-[11px] font-mono text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/80 transition-colors cursor-pointer group"
+            className="w-full flex items-center gap-1.5 pr-2 py-1.5 rounded-md text-left text-[11px] font-mono text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/[0.06]/80 transition-colors cursor-pointer group"
           >
             <span className="text-slate-400 shrink-0">
               {isOpen ? (
@@ -326,7 +326,7 @@ export function NestedFileTree({
               <span
                 aria-hidden="true"
                 style={{ left: `${depth * 14 + 13}px` }}
-                className="pointer-events-none absolute top-0 bottom-1 w-px bg-slate-200 dark:bg-slate-800"
+                className="pointer-events-none absolute top-0 bottom-1 w-px bg-slate-200 dark:bg-white/[0.06]"
               />
               <div className="space-y-0.5">
                 {node.children.map((child) => renderNode(child, depth + 1))}
@@ -347,7 +347,7 @@ export function NestedFileTree({
         ? 'bg-emerald-50/90 dark:bg-emerald-950/35 text-emerald-900 dark:text-emerald-200 border-l-2 border-l-emerald-500 hover:bg-emerald-100/80 dark:hover:bg-emerald-950/55 font-medium'
         : status === 'renamed'
         ? 'bg-sky-50/90 dark:bg-sky-950/35 text-sky-900 dark:text-sky-200 border-l-2 border-l-sky-500 hover:bg-sky-100/80 dark:hover:bg-sky-950/55 font-medium'
-        : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70';
+        : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/[0.05]';
 
     const statusBadge =
       status === 'modified'
@@ -366,7 +366,7 @@ export function NestedFileTree({
         style={{ paddingLeft: `${depth * 14 + 22}px` }}
         title={statusBadge ? `${node.path} — ${statusBadge.title}` : node.path}
         className={`w-full flex items-center gap-1.5 pr-2 py-1.5 rounded-md text-left text-[11px] font-mono transition-colors cursor-pointer ${
-          isSelected ? 'bg-indigo-600 text-white shadow-xs' : statusRowClass
+          isSelected ? 'bg-amber-500 text-[#121214] font-semibold shadow-xs' : statusRowClass
         }`}
       >
         <FileIcon name={node.name} active={isSelected} />
@@ -383,7 +383,7 @@ export function NestedFileTree({
           <span
             title="دارای پیش‌نویس ویرایش‌شده آماده دانلود"
             className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-              isSelected ? 'bg-amber-300' : 'bg-indigo-500'
+              isSelected ? 'bg-amber-300' : 'bg-amber-500'
             }`}
           />
         )}
@@ -410,7 +410,7 @@ export function NestedFileTree({
   return (
     <div className="flex flex-col min-h-0" dir="ltr">
       {showToolbar && allFolderPaths.length > 0 && (
-        <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 border-b border-slate-100 dark:border-slate-800/80 text-[10px] font-mono text-slate-500 dark:text-slate-400 shrink-0">
+        <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 border-b border-slate-100 dark:border-[rgba(244,244,245,0.08)] text-[10px] font-mono text-slate-500 dark:text-slate-400 shrink-0">
           <span className="tabular-nums">
             {allFolderPaths.length} folders · {files.length} files
           </span>
@@ -420,7 +420,7 @@ export function NestedFileTree({
               onClick={expandAll}
               title="باز کردن همه پوشه‌ها"
               aria-label="باز کردن همه پوشه‌ها"
-              className="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-slate-900 dark:hover:text-slate-100 cursor-pointer"
+              className="p-1 rounded hover:bg-slate-100 dark:hover:bg-white/[0.06] text-slate-500 hover:text-slate-900 dark:hover:text-slate-100 cursor-pointer"
             >
               <ChevronsUpDown className="w-3.5 h-3.5" />
             </button>
@@ -429,7 +429,7 @@ export function NestedFileTree({
               onClick={collapseAll}
               title="بستن همه پوشه‌ها"
               aria-label="بستن همه پوشه‌ها"
-              className="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-slate-900 dark:hover:text-slate-100 cursor-pointer"
+              className="p-1 rounded hover:bg-slate-100 dark:hover:bg-white/[0.06] text-slate-500 hover:text-slate-900 dark:hover:text-slate-100 cursor-pointer"
             >
               <ChevronsDownUp className="w-3.5 h-3.5" />
             </button>

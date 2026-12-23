@@ -1,13 +1,110 @@
 import { execFile } from 'node:child_process';
 import crypto from 'node:crypto';
+import fsSync from 'node:fs';
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { parseGitHubRepoUrl } from '@/lib/githubUrl';
+import {
+  downloadRepoViaGitHubApi,
+  fetchGitHubRemoteHeadSha,
+  type StoredCommitEntry,
+} from './githubArchive';
 
 const execFileAsync = promisify(execFile);
 
-export const REPOS_BASE_DIR = path.resolve(process.cwd(), 'data', 'repos');
+function resolveInitialReposBaseDir(): string {
+  const custom = process.env.MASIRSAZ_REPOS_DIR?.trim();
+  if (custom) {
+    return path.resolve(custom);
+  }
+  const isServerless = Boolean(
+    process.env.VERCEL ||
+      process.env.AWS_LAMBDA_FUNCTION_NAME ||
+      process.env.LAMBDA_TASK_ROOT ||
+      process.env.NETLIFY
+  );
+  if (isServerless) {
+    return path.join(os.tmpdir(), 'masirsaz-repos');
+  }
+  const defaultDir = path.resolve(process.cwd(), 'data', 'repos');
+  try {
+    fsSync.mkdirSync(defaultDir, { recursive: true });
+    fsSync.accessSync(defaultDir, fsSync.constants.W_OK);
+    return defaultDir;
+  } catch {
+    return path.join(os.tmpdir(), 'masirsaz-repos');
+  }
+}
+
+export let REPOS_BASE_DIR = resolveInitialReposBaseDir();
+
+async function ensureWritableReposBaseDir(): Promise<string> {
+  try {
+    await fs.mkdir(REPOS_BASE_DIR, { recursive: true });
+    await fs.access(REPOS_BASE_DIR, fsSync.constants.W_OK);
+    return REPOS_BASE_DIR;
+  } catch (err) {
+    const code = (err as { code?: string })?.code;
+    if (code === 'EROFS' || code === 'EACCES' || code === 'EPERM') {
+      const tmpBase = path.join(os.tmpdir(), 'masirsaz-repos');
+      await fs.mkdir(tmpBase, { recursive: true });
+      REPOS_BASE_DIR = tmpBase;
+      return REPOS_BASE_DIR;
+    }
+    throw err;
+  }
+}
+
+interface StoredRepoMeta {
+  id: string;
+  url: string;
+  owner: string;
+  repo: string;
+  lastSyncedAt?: string;
+  mode?: 'git' | 'github_api';
+  branch?: string;
+  headSha?: string;
+  commits?: StoredCommitEntry[];
+  latestCommitFiles?: CommitChangedFile[];
+}
+
+function isGitUnavailableError(err: unknown): boolean {
+  const e = err as { code?: string; message?: string };
+  const raw = String(e?.message || '').toLowerCase();
+  return e?.code === 'ENOENT' || raw.includes('spawn git enoent');
+}
+
+async function readStoredRepoMeta(repoDir: string): Promise<StoredRepoMeta | null> {
+  try {
+    const raw = await fs.readFile(path.join(repoDir, '.masirsaz-meta.json'), 'utf-8');
+    return JSON.parse(raw) as StoredRepoMeta;
+  } catch {
+    return null;
+  }
+}
+
+async function hasGitDirectory(repoDir: string): Promise<boolean> {
+  try {
+    const st = await fs.stat(/*turbopackIgnore: true*/ path.join(repoDir, '.git'));
+    return st.isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+let cachedHasGitBinary: boolean | null = null;
+async function isGitBinaryAvailable(): Promise<boolean> {
+  if (cachedHasGitBinary !== null) return cachedHasGitBinary;
+  try {
+    await execFileAsync('git', ['--version'], { timeout: 5_000, shell: false });
+    cachedHasGitBinary = true;
+  } catch {
+    cachedHasGitBinary = false;
+  }
+  return cachedHasGitBinary;
+}
 
 const IGNORED_DIRS = new Set([
   '.git',
@@ -120,6 +217,27 @@ export function resolveSafeFileInRepo(repoId: string, relPath: string): {
   return { repoDir, filePath, normalizedRel: cleaned };
 }
 
+const repoLocks = new Map<string, Promise<unknown>>();
+
+async function withRepoLock<T>(repoId: string, task: () => Promise<T>): Promise<T> {
+  const previous = repoLocks.get(repoId) || Promise.resolve();
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const chained = previous.catch(() => undefined).then(() => gate);
+  repoLocks.set(repoId, chained);
+  await previous.catch(() => undefined);
+  try {
+    return await task();
+  } finally {
+    release();
+    if (repoLocks.get(repoId) === chained) {
+      repoLocks.delete(repoId);
+    }
+  }
+}
+
 function buildGitEnv(githubToken?: string): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {
     ...process.env,
@@ -137,9 +255,60 @@ function buildGitEnv(githubToken?: string): NodeJS.ProcessEnv {
   return env;
 }
 
-function formatGitError(err: unknown, context: 'clone' | 'pull' | 'check'): Error {
+function getRawGitErrorText(err: unknown): string {
+  const e = err as { stderr?: string; stdout?: string; message?: string };
+  return [e?.stderr, e?.stdout, e?.message].filter(Boolean).join('\n').toLowerCase();
+}
+
+function isAuthOrNotFoundGitError(err: unknown): boolean {
+  const raw = getRawGitErrorText(err);
+  return (
+    raw.includes('repository not found') ||
+    raw.includes('could not read username') ||
+    raw.includes('authentication failed') ||
+    raw.includes('invalid username or password') ||
+    raw.includes('bad credentials') ||
+    raw.includes('returned error: 401') ||
+    raw.includes('returned error: 403') ||
+    raw.includes('permission denied')
+  );
+}
+
+function isHttp2OrTlsTransientError(err: unknown): boolean {
+  const raw = getRawGitErrorText(err);
+  return (
+    raw.includes('http2 framing layer') ||
+    raw.includes('curl 92') ||
+    raw.includes('curl 56') ||
+    raw.includes('curl 16') ||
+    raw.includes('gnutls_handshake') ||
+    raw.includes('rpc failed') ||
+    raw.includes('early eof')
+  );
+}
+
+function sanitizeGitStderr(err: unknown, githubToken?: string): string {
+  const e = err as { stderr?: string; message?: string };
+  let text = String(e?.stderr || e?.message || '')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith('Cloning into') && !l.startsWith('Command failed:'))
+    .slice(0, 2)
+    .join(' | ');
+  if (githubToken && githubToken.trim()) {
+    text = text.split(githubToken.trim()).join('[TOKEN]');
+  }
+  text = text.replace(/AUTHORIZATION:\s*basic\s+[A-Za-z0-9+/=]+/gi, 'AUTHORIZATION: [REDACTED]');
+  return text.slice(0, 180);
+}
+
+function formatGitError(
+  err: unknown,
+  context: 'clone' | 'pull' | 'check',
+  opts?: { githubToken?: string; hadToken?: boolean }
+): Error {
   const e = err as { stderr?: string; stdout?: string; message?: string; killed?: boolean; code?: string };
-  const raw = [e?.stderr, e?.stdout, e?.message].filter(Boolean).join('\n').toLowerCase();
+  const raw = getRawGitErrorText(err);
 
   if (e?.killed || raw.includes('timed out') || raw.includes('etimedout')) {
     return new Error(
@@ -148,17 +317,11 @@ function formatGitError(err: unknown, context: 'clone' | 'pull' | 'check'): Erro
         : 'ارتباط با گیت‌هاب بیش از حد طول کشید. لطفاً دوباره امتحان کنید.'
     );
   }
-  if (
-    raw.includes('repository not found') ||
-    raw.includes('could not read username') ||
-    raw.includes('authentication failed') ||
-    raw.includes('invalid username or password') ||
-    raw.includes('returned error: 401') ||
-    raw.includes('returned error: 403') ||
-    raw.includes('permission denied')
-  ) {
+  if (isAuthOrNotFoundGitError(err)) {
     return new Error(
-      'دسترسی به ریپازیتوری رد شد یا مخزن پیدا نشد. اگر ریپازیتوری خصوصی (Private) است، یک توکن فقط‌خواندنی گیت‌هاب در بخش تنظیمات وارد کنید. اگر عمومی است، نام مالک و ریپازیتوری را چک کنید.'
+      opts?.hadToken
+        ? 'دسترسی به ریپازیتوری رد شد یا مخزن پیدا نشد. توکن گیت‌هاب ذخیره‌شده در تنظیمات را بررسی/به‌روز کنید (یا اگر مخزن عمومی است آن را پاک کنید).'
+        : 'دسترسی به ریپازیتوری رد شد یا مخزن پیدا نشد. اگر ریپازیتوری خصوصی (Private) است، یک توکن فقط‌خواندنی گیت‌هاب در بخش تنظیمات وارد کنید. اگر عمومی است، نام مالک و ریپازیتوری را چک کنید.'
     );
   }
   if (
@@ -178,65 +341,217 @@ function formatGitError(err: unknown, context: 'clone' | 'pull' | 'check'): Erro
   if (e?.code === 'ENOENT' || raw.includes('spawn git enoent')) {
     return new Error('ابزار git روی سرور در دسترس نیست.');
   }
-  return new Error(
+  const detail = sanitizeGitStderr(err, opts?.githubToken);
+  const base =
     context === 'clone'
       ? 'خطا در کلون کردن ریپازیتوری از گیت‌هاب. آدرس مخزن و دسترسی آن را بررسی کنید.'
       : context === 'pull'
       ? 'خطا در دریافت تغییرات جدید از گیت‌هاب.'
-      : 'خطا در بررسی وضعیت گیت‌هاب.'
-  );
+      : 'خطا در بررسی وضعیت گیت‌هاب.';
+  return new Error(detail ? `${base} (${detail})` : base);
 }
 
 async function runReadOnlyGit(
   args: string[],
   opts: { cwd?: string; githubToken?: string; timeoutMs?: number } = {}
 ): Promise<string> {
-  const { stdout } = await execFileAsync('git', args, {
+  const execOpts = {
     cwd: opts.cwd,
     env: buildGitEnv(opts.githubToken),
-    shell: false,
+    shell: false as const,
     timeout: opts.timeoutMs ?? 60_000,
     maxBuffer: 8 * 1024 * 1024,
-  });
-  return String(stdout || '').trim();
+  };
+  try {
+    const { stdout } = await execFileAsync('git', args, execOpts);
+    return String(stdout || '').trim();
+  } catch (err) {
+    if (isHttp2OrTlsTransientError(err) && !args.includes('http.version=HTTP/1.1')) {
+      const { stdout } = await execFileAsync(
+        'git',
+        ['-c', 'http.version=HTTP/1.1', ...args],
+        execOpts
+      );
+      return String(stdout || '').trim();
+    }
+    throw err;
+  }
 }
 
-async function pullOrResetReadOnlyClone(repoDir: string, githubToken?: string): Promise<void> {
+async function cloneIntoDir(
+  url: string,
+  targetDir: string,
+  githubToken?: string
+): Promise<{ tokenIgnored: boolean }> {
   try {
-    await runReadOnlyGit(['pull', '--ff-only', '--no-edit'], {
-      cwd: repoDir,
-      githubToken,
-    });
+    await runReadOnlyGit(
+      ['clone', '--depth', '20', '--single-branch', '--', url, targetDir],
+      { githubToken, timeoutMs: 75_000 }
+    );
+    return { tokenIgnored: false };
   } catch (err) {
-    const raw = [
-      (err as { stderr?: string })?.stderr,
-      (err as { message?: string })?.message,
-    ]
-      .filter(Boolean)
-      .join(' ')
-      .toLowerCase();
-
-    // If history diverged / force-pushed on remote, re-sync this read-only server mirror cleanly
-    if (
-      raw.includes('not possible to fast-forward') ||
-      raw.includes('divergent branches') ||
-      raw.includes('fatal: refusing to merge unrelated') ||
-      raw.includes('couldn\'t find remote ref')
-    ) {
-      const branch = await runReadOnlyGit(['rev-parse', '--abbrev-ref', 'HEAD'], {
-        cwd: repoDir,
-        timeoutMs: 8_000,
-      }).catch(() => 'HEAD');
-      await runReadOnlyGit(['fetch', '--depth', '20', 'origin', branch === 'HEAD' ? 'HEAD' : branch], {
-        cwd: repoDir,
-        githubToken,
-      });
-      await runReadOnlyGit(['reset', '--hard', 'FETCH_HEAD'], {
-        cwd: repoDir,
-        timeoutMs: 15_000,
-      });
-      return;
+    // If a stale/expired token was saved locally (common on mobile), retry once anonymously for public repos
+    if (githubToken && githubToken.trim() && isAuthOrNotFoundGitError(err)) {
+      await fs.rm(targetDir, { recursive: true, force: true }).catch(() => {});
+      try {
+        await runReadOnlyGit(
+          ['clone', '--depth', '20', '--single-branch', '--', url, targetDir],
+          { timeoutMs: 75_000 }
+        );
+        return { tokenIgnored: true };
+      } catch {
+        throw err;
+      }
     }
+    throw err;
+  }
+}
+
+async function pullOrResetReadOnlyClone(
+  repoDir: string,
+  githubToken?: string
+): Promise<{ tokenIgnored: boolean }> {
+  const attempt = async (token?: string) => {
+    try {
+      await runReadOnlyGit(['pull', '--ff-only', '--no-edit'], {
+        cwd: repoDir,
+        githubToken: token,
+      });
+    } catch (err) {
+      const raw = getRawGitErrorText(err);
+
+      // If history diverged / force-pushed on remote, re-sync this read-only server mirror cleanly
+      if (
+        raw.includes('not possible to fast-forward') ||
+        raw.includes('divergent branches') ||
+        raw.includes('fatal: refusing to merge unrelated') ||
+        raw.includes("couldn't find remote ref")
+      ) {
+        const branch = await runReadOnlyGit(['rev-parse', '--abbrev-ref', 'HEAD'], {
+          cwd: repoDir,
+          timeoutMs: 8_000,
+        }).catch(() => 'HEAD');
+        await runReadOnlyGit(
+          ['fetch', '--depth', '20', 'origin', branch === 'HEAD' ? 'HEAD' : branch],
+          {
+            cwd: repoDir,
+            githubToken: token,
+          }
+        );
+        await runReadOnlyGit(['reset', '--hard', 'FETCH_HEAD'], {
+          cwd: repoDir,
+          timeoutMs: 15_000,
+        });
+        return;
+      }
+      throw err;
+    }
+  };
+
+  try {
+    await attempt(githubToken);
+    return { tokenIgnored: false };
+  } catch (err) {
+    if (githubToken && githubToken.trim() && isAuthOrNotFoundGitError(err)) {
+      try {
+        await attempt(undefined);
+        return { tokenIgnored: true };
+      } catch {
+        throw err;
+      }
+    }
+    throw err;
+  }
+}
+
+async function writeRepoMeta(
+  repoDir: string,
+  summary: RepoSummary,
+  extra?: Pick<StoredRepoMeta, 'mode' | 'branch' | 'headSha' | 'commits' | 'latestCommitFiles'>
+): Promise<void> {
+  const metaPath = path.join(repoDir, '.masirsaz-meta.json');
+  const payload: StoredRepoMeta = {
+    id: summary.id,
+    url: summary.url,
+    owner: summary.owner,
+    repo: summary.repo,
+    lastSyncedAt: summary.lastSyncedAt,
+    ...(extra || {}),
+  };
+  await fs.writeFile(metaPath, JSON.stringify(payload, null, 2), 'utf-8');
+}
+
+async function recloneAtomically(
+  url: string,
+  repoDir: string,
+  githubToken?: string
+): Promise<{ tokenIgnored: boolean }> {
+  const baseDir = await ensureWritableReposBaseDir();
+  const tmpDir = path.join(
+    baseDir,
+    `.tmp_${path.basename(repoDir)}_${crypto.randomBytes(4).toString('hex')}`
+  );
+  await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
+  try {
+    const res = await cloneIntoDir(url, tmpDir, githubToken);
+    await fs.rm(repoDir, { recursive: true, force: true });
+    await fs.rename(tmpDir, repoDir);
+    return res;
+  } catch (err) {
+    await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
+    throw err;
+  }
+}
+
+async function syncViaGitHubArchiveAtomically(
+  parsed: { id: string; url: string; owner: string; repo: string },
+  repoDir: string,
+  githubToken?: string,
+  context: 'clone' | 'pull' = 'clone'
+): Promise<{ summary: RepoSummary; tokenIgnored: boolean }> {
+  const baseDir = await ensureWritableReposBaseDir();
+  const tmpDir = path.join(
+    baseDir,
+    `.tmp_${path.basename(repoDir)}_${crypto.randomBytes(4).toString('hex')}`
+  );
+  await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
+  try {
+    const archive = await downloadRepoViaGitHubApi(
+      parsed.owner,
+      parsed.repo,
+      tmpDir,
+      githubToken,
+      context
+    );
+    await fs.rm(repoDir, { recursive: true, force: true });
+    await fs.rename(tmpDir, repoDir);
+
+    const tree = await getRepoTree(parsed.id, 5000).catch(() => []);
+    const fileCount = tree.filter((t) => t.type === 'file').length;
+    const summary: RepoSummary = {
+      id: parsed.id,
+      url: parsed.url,
+      owner: parsed.owner,
+      repo: parsed.repo,
+      branch: archive.branch,
+      lastSyncedAt: new Date().toISOString(),
+      fileCount,
+      lastCommit: archive.commits[0]
+        ? `${archive.commits[0].hash} — ${archive.commits[0].message}`
+        : 'بدون کامیت',
+      commits: archive.commits,
+      latestCommitFiles: archive.latestCommitFiles.slice(0, 120),
+    };
+    await writeRepoMeta(repoDir, summary, {
+      mode: 'github_api',
+      branch: archive.branch,
+      headSha: archive.headSha,
+      commits: archive.commits,
+      latestCommitFiles: archive.latestCommitFiles.slice(0, 120),
+    });
+    return { summary, tokenIgnored: archive.tokenIgnored };
+  } catch (err) {
+    await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
     throw err;
   }
 }
@@ -244,104 +559,144 @@ async function pullOrResetReadOnlyClone(repoDir: string, githubToken?: string): 
 export async function cloneOrPullRepo(
   rawUrl: string,
   githubToken?: string
-): Promise<{ summary: RepoSummary; action: 'cloned' | 'pulled' }> {
+): Promise<{ summary: RepoSummary; action: 'cloned' | 'pulled'; tokenIgnored?: boolean }> {
   const parsed = parseAndValidateGitHubUrl(rawUrl);
-  await fs.mkdir(REPOS_BASE_DIR, { recursive: true });
+  await ensureWritableReposBaseDir();
   const repoDir = resolveSafeRepoDir(parsed.id);
+  const hadToken = Boolean(githubToken && githubToken.trim());
 
-  let exists = false;
-  try {
-    const st = await fs.stat(path.join(repoDir, '.git'));
-    exists = st.isDirectory();
-  } catch {
-    exists = false;
-  }
+  return withRepoLock(parsed.id, async () => {
+    const existingMeta = await readStoredRepoMeta(repoDir);
+    const hasGitDir = await hasGitDirectory(repoDir);
+    const gitAvailable = await isGitBinaryAvailable();
 
-  let action: 'cloned' | 'pulled' = 'cloned';
-  if (exists) {
-    action = 'pulled';
-    try {
-      await pullOrResetReadOnlyClone(repoDir, githubToken);
-    } catch (err) {
-      throw formatGitError(err, 'pull');
-    }
-  } else {
-    // Ensure clean target dir before cloning
-    await fs.rm(repoDir, { recursive: true, force: true });
-    try {
-      await runReadOnlyGit(
-        ['clone', '--depth', '20', '--single-branch', '--', parsed.url, repoDir],
-        { githubToken, timeoutMs: 75_000 }
+    // Serverless / read-only host without git binary → pure Node.js GitHub tarball API
+    if (!gitAvailable) {
+      const action: 'cloned' | 'pulled' = existingMeta ? 'pulled' : 'cloned';
+      const { summary, tokenIgnored } = await syncViaGitHubArchiveAtomically(
+        parsed,
+        repoDir,
+        githubToken,
+        action === 'pulled' ? 'pull' : 'clone'
       );
-    } catch (err) {
-      // Remove any broken partial folder so retry starts cleanly
-      await fs.rm(repoDir, { recursive: true, force: true }).catch(() => {});
-      throw formatGitError(err, 'clone');
+      return { summary, action, ...(tokenIgnored ? { tokenIgnored: true } : {}) };
     }
-  }
 
-  const summary = await buildRepoSummary(parsed.id, parsed.url, parsed.owner, parsed.repo);
-  const metaPath = path.join(repoDir, '.masirsaz-meta.json');
-  await fs.writeFile(
-    metaPath,
-    JSON.stringify(
-      {
-        id: summary.id,
-        url: summary.url,
-        owner: summary.owner,
-        repo: summary.repo,
-        lastSyncedAt: summary.lastSyncedAt,
-      },
-      null,
-      2
-    ),
-    'utf-8'
-  );
-  return { summary, action };
+    let action: 'cloned' | 'pulled' = 'cloned';
+    let tokenIgnored = false;
+    if (hasGitDir) {
+      action = 'pulled';
+      try {
+        const pullRes = await pullOrResetReadOnlyClone(repoDir, githubToken);
+        tokenIgnored = pullRes.tokenIgnored;
+      } catch (pullErr) {
+        if (isGitUnavailableError(pullErr)) {
+          cachedHasGitBinary = false;
+          const { summary, tokenIgnored: archIgnored } = await syncViaGitHubArchiveAtomically(
+            parsed,
+            repoDir,
+            githubToken,
+            'pull'
+          );
+          return { summary, action: 'pulled', ...(archIgnored ? { tokenIgnored: true } : {}) };
+        }
+        // Recover cleanly from corrupted local clones / deleted refs instead of failing forever
+        if (!isAuthOrNotFoundGitError(pullErr)) {
+          try {
+            const recloneRes = await recloneAtomically(parsed.url, repoDir, githubToken);
+            action = 'cloned';
+            tokenIgnored = recloneRes.tokenIgnored;
+          } catch (recloneErr) {
+            throw formatGitError(recloneErr, 'clone', { githubToken, hadToken });
+          }
+        } else {
+          throw formatGitError(pullErr, 'pull', { githubToken, hadToken });
+        }
+      }
+    } else {
+      try {
+        const cloneRes = await recloneAtomically(parsed.url, repoDir, githubToken);
+        tokenIgnored = cloneRes.tokenIgnored;
+      } catch (err) {
+        if (isGitUnavailableError(err)) {
+          cachedHasGitBinary = false;
+          const { summary, tokenIgnored: archIgnored } = await syncViaGitHubArchiveAtomically(
+            parsed,
+            repoDir,
+            githubToken,
+            'clone'
+          );
+          return { summary, action: 'cloned', ...(archIgnored ? { tokenIgnored: true } : {}) };
+        }
+        await fs.rm(repoDir, { recursive: true, force: true }).catch(() => {});
+        throw formatGitError(err, 'clone', { githubToken, hadToken });
+      }
+    }
+
+    const summary = await buildRepoSummary(parsed.id, parsed.url, parsed.owner, parsed.repo);
+    await writeRepoMeta(repoDir, summary, { mode: 'git' });
+    return { summary, action, ...(tokenIgnored ? { tokenIgnored: true } : {}) };
+  });
+}
+
+export async function pullExistingRepoDetailed(
+  repoId: string,
+  githubToken?: string
+): Promise<{ summary: RepoSummary; tokenIgnored?: boolean }> {
+  await ensureWritableReposBaseDir();
+  const repoDir = resolveSafeRepoDir(repoId);
+  const hadToken = Boolean(githubToken && githubToken.trim());
+
+  return withRepoLock(path.basename(repoDir), async () => {
+    const meta = await readStoredRepoMeta(repoDir);
+    if (!meta) {
+      throw new Error('این ریپازیتوری روی سرور یافت نشد. لطفاً دوباره کلون کنید.');
+    }
+
+    // Validate stored URL before calling pull
+    const parsed = parseAndValidateGitHubUrl(meta.url);
+    const hasGitDir = await hasGitDirectory(repoDir);
+    const gitAvailable = await isGitBinaryAvailable();
+
+    if (!gitAvailable || meta.mode === 'github_api' || !hasGitDir) {
+      const { summary, tokenIgnored } = await syncViaGitHubArchiveAtomically(
+        { id: meta.id, url: parsed.url, owner: meta.owner, repo: meta.repo },
+        repoDir,
+        githubToken,
+        'pull'
+      );
+      return { summary, ...(tokenIgnored ? { tokenIgnored: true } : {}) };
+    }
+
+    let tokenIgnored = false;
+    try {
+      const pullRes = await pullOrResetReadOnlyClone(repoDir, githubToken);
+      tokenIgnored = pullRes.tokenIgnored;
+    } catch (err) {
+      if (isGitUnavailableError(err)) {
+        cachedHasGitBinary = false;
+        const { summary, tokenIgnored: archIgnored } = await syncViaGitHubArchiveAtomically(
+          { id: meta.id, url: parsed.url, owner: meta.owner, repo: meta.repo },
+          repoDir,
+          githubToken,
+          'pull'
+        );
+        return { summary, ...(archIgnored ? { tokenIgnored: true } : {}) };
+      }
+      throw formatGitError(err, 'pull', { githubToken, hadToken });
+    }
+
+    const summary = await buildRepoSummary(meta.id, meta.url, meta.owner, meta.repo);
+    await writeRepoMeta(repoDir, summary, { mode: 'git' });
+    return { summary, ...(tokenIgnored ? { tokenIgnored: true } : {}) };
+  });
 }
 
 export async function pullExistingRepo(
   repoId: string,
   githubToken?: string
 ): Promise<RepoSummary> {
-  const repoDir = resolveSafeRepoDir(repoId);
-  const metaPath = path.join(repoDir, '.masirsaz-meta.json');
-  const metaRaw = await fs.readFile(metaPath, 'utf-8').catch(() => null);
-  if (!metaRaw) {
-    throw new Error('این ریپازیتوری روی سرور یافت نشد. لطفاً دوباره کلون کنید.');
-  }
-  const meta = JSON.parse(metaRaw) as {
-    id: string;
-    url: string;
-    owner: string;
-    repo: string;
-  };
-
-  // Validate stored URL before calling pull
-  parseAndValidateGitHubUrl(meta.url);
-
-  try {
-    await pullOrResetReadOnlyClone(repoDir, githubToken);
-  } catch (err) {
-    throw formatGitError(err, 'pull');
-  }
-
-  const summary = await buildRepoSummary(meta.id, meta.url, meta.owner, meta.repo);
-  await fs.writeFile(
-    metaPath,
-    JSON.stringify(
-      {
-        id: summary.id,
-        url: summary.url,
-        owner: summary.owner,
-        repo: summary.repo,
-        lastSyncedAt: summary.lastSyncedAt,
-      },
-      null,
-      2
-    ),
-    'utf-8'
-  );
+  const { summary } = await pullExistingRepoDetailed(repoId, githubToken);
   return summary;
 }
 
@@ -356,21 +711,47 @@ export interface RemoteUpdateStatus {
 }
 
 /**
- * Strictly read-only remote check via `git ls-remote` — never modifies the working
- * tree, never merges, never pushes. Compares remote branch HEAD with local HEAD.
+ * Strictly read-only remote check via `git ls-remote` (or GitHub API fallback on serverless)
+ * — never modifies the working tree, never merges, never pushes.
  */
 export async function checkRepoRemoteUpdates(
   repoId: string,
   githubToken?: string
 ): Promise<RemoteUpdateStatus> {
+  await ensureWritableReposBaseDir();
   const repoDir = resolveSafeRepoDir(repoId);
-  const metaPath = path.join(repoDir, '.masirsaz-meta.json');
-  const metaRaw = await fs.readFile(/*turbopackIgnore: true*/ metaPath, 'utf-8').catch(() => null);
-  if (!metaRaw) {
+  const hadToken = Boolean(githubToken && githubToken.trim());
+  const meta = await readStoredRepoMeta(repoDir);
+  if (!meta) {
     throw new Error('این ریپازیتوری روی سرور یافت نشد. لطفاً دوباره کلون کنید.');
   }
-  const meta = JSON.parse(metaRaw) as { id: string; url: string };
-  parseAndValidateGitHubUrl(meta.url);
+  const parsed = parseAndValidateGitHubUrl(meta.url);
+  const hasGitDir = await hasGitDirectory(repoDir);
+  const gitAvailable = await isGitBinaryAvailable();
+
+  if (!gitAvailable || meta.mode === 'github_api' || !hasGitDir) {
+    const branch = meta.branch || 'main';
+    const localHash = String(meta.headSha || meta.commits?.[0]?.hash || '');
+    const remoteHash = await fetchGitHubRemoteHeadSha(
+      parsed.owner,
+      parsed.repo,
+      branch,
+      githubToken
+    );
+    return {
+      repoId: meta.id,
+      url: meta.url,
+      branch,
+      localHash: localHash.slice(0, 7),
+      remoteHash: remoteHash ? remoteHash.slice(0, 7) : null,
+      hasUpdates: Boolean(
+        remoteHash &&
+          localHash &&
+          !remoteHash.toLowerCase().startsWith(localHash.toLowerCase().slice(0, 7))
+      ),
+      checkedAt: new Date().toISOString(),
+    };
+  }
 
   const branch = await runReadOnlyGit(['rev-parse', '--abbrev-ref', 'HEAD'], {
     cwd: repoDir,
@@ -384,16 +765,24 @@ export async function checkRepoRemoteUpdates(
 
   let remoteRaw: string;
   try {
-    remoteRaw = await runReadOnlyGit(
-      ['ls-remote', '--heads', 'origin', branch],
-      {
-        cwd: repoDir,
-        githubToken,
-        timeoutMs: 12_000,
-      }
-    );
+    remoteRaw = await runReadOnlyGit(['ls-remote', '--heads', 'origin', branch], {
+      cwd: repoDir,
+      githubToken,
+      timeoutMs: 12_000,
+    });
   } catch (err) {
-    throw formatGitError(err, 'check');
+    if (hadToken && isAuthOrNotFoundGitError(err)) {
+      try {
+        remoteRaw = await runReadOnlyGit(['ls-remote', '--heads', 'origin', branch], {
+          cwd: repoDir,
+          timeoutMs: 12_000,
+        });
+      } catch {
+        throw formatGitError(err, 'check', { githubToken, hadToken });
+      }
+    } else {
+      throw formatGitError(err, 'check', { githubToken, hadToken });
+    }
   }
 
   let remoteHash: string | null = null;
@@ -417,22 +806,21 @@ export async function checkRepoRemoteUpdates(
 }
 
 export async function listClonedRepos(): Promise<RepoSummary[]> {
-  await fs.mkdir(REPOS_BASE_DIR, { recursive: true });
-  const entries = await fs.readdir(REPOS_BASE_DIR, { withFileTypes: true });
+  let baseDir: string;
+  try {
+    baseDir = await ensureWritableReposBaseDir();
+  } catch {
+    return [];
+  }
+  const entries = await fs.readdir(baseDir, { withFileTypes: true }).catch(() => []);
   const results: RepoSummary[] = [];
 
   for (const entry of entries) {
-    if (!entry.isDirectory()) continue;
+    if (!entry.isDirectory() || entry.name.startsWith('.tmp_')) continue;
     try {
       const repoDir = resolveSafeRepoDir(entry.name);
-      const metaRaw = await fs.readFile(path.join(repoDir, '.masirsaz-meta.json'), 'utf-8');
-      const meta = JSON.parse(metaRaw) as {
-        id: string;
-        url: string;
-        owner: string;
-        repo: string;
-        lastSyncedAt?: string;
-      };
+      const meta = await readStoredRepoMeta(repoDir);
+      if (!meta) continue;
       const summary = await buildRepoSummary(
         meta.id,
         meta.url,
@@ -526,6 +914,14 @@ export async function getLatestCommitChanges(
   repoId: string
 ): Promise<{ commitHash?: string; files: CommitChangedFile[] }> {
   const repoDir = resolveSafeRepoDir(repoId);
+  const meta = await readStoredRepoMeta(repoDir);
+  const hasGitDir = await hasGitDirectory(repoDir);
+  if (meta?.mode === 'github_api' || !hasGitDir) {
+    return {
+      commitHash: meta?.headSha ? meta.headSha.slice(0, 7) : meta?.commits?.[0]?.hash,
+      files: meta?.latestCommitFiles || [],
+    };
+  }
   const commitHash = await runReadOnlyGit(['rev-parse', '--short', 'HEAD'], {
     cwd: repoDir,
     timeoutMs: 8_000,
@@ -603,26 +999,36 @@ async function buildRepoSummary(
   fallbackSyncedAt?: string
 ): Promise<RepoSummary> {
   const repoDir = resolveSafeRepoDir(id);
-  const branch = await runReadOnlyGit(['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: repoDir }).catch(
-    () => 'main'
-  );
-  const logRaw = await runReadOnlyGit(
-    ['log', '-n', '10', '--pretty=format:%h||%cs||%s'],
-    { cwd: repoDir }
-  ).catch(() => '');
+  const meta = await readStoredRepoMeta(repoDir);
+  const hasGitDir = await hasGitDirectory(repoDir);
 
-  const commits = logRaw
-    .split('\n')
-    .filter(Boolean)
-    .map((line) => {
-      const [hash = '', date = '', ...msgParts] = line.split('||');
-      return { hash, date, message: msgParts.join('||').trim() };
-    });
+  let branch = meta?.branch || 'main';
+  let commits: StoredCommitEntry[] = meta?.commits || [];
+  let latestCommitFiles: CommitChangedFile[] = meta?.latestCommitFiles || [];
 
-  const [tree, latestChanges] = await Promise.all([
-    getRepoTree(id, 5000).catch(() => []),
-    getLatestCommitChanges(id).catch(() => ({ files: [] as CommitChangedFile[] })),
-  ]);
+  if (hasGitDir && meta?.mode !== 'github_api') {
+    branch = await runReadOnlyGit(['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: repoDir }).catch(
+      () => 'main'
+    );
+    const logRaw = await runReadOnlyGit(
+      ['log', '-n', '10', '--pretty=format:%h||%cs||%s'],
+      { cwd: repoDir }
+    ).catch(() => '');
+
+    commits = logRaw
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => {
+        const [hash = '', date = '', ...msgParts] = line.split('||');
+        return { hash, date, message: msgParts.join('||').trim() };
+      });
+    const latestChanges = await getLatestCommitChanges(id).catch(() => ({
+      files: [] as CommitChangedFile[],
+    }));
+    latestCommitFiles = latestChanges.files;
+  }
+
+  const tree = await getRepoTree(id, 5000).catch(() => []);
   const fileCount = tree.filter((t) => t.type === 'file').length;
 
   return {
@@ -635,7 +1041,7 @@ async function buildRepoSummary(
     fileCount,
     lastCommit: commits[0] ? `${commits[0].hash} — ${commits[0].message}` : 'بدون کامیت',
     commits,
-    latestCommitFiles: latestChanges.files.slice(0, 120),
+    latestCommitFiles: latestCommitFiles.slice(0, 120),
   };
 }
 
@@ -754,9 +1160,15 @@ export async function buildRepoContext(
     return { text: 'هنوز هیچ ریپازیتوری گیت‌هابی کلون نشده است.', referencedFiles: [] };
   }
   let repoDir: string;
+  let storedMeta: StoredRepoMeta | null = null;
+  let hasGitDir = false;
   try {
     repoDir = resolveSafeRepoDir(repoId);
-    await fs.stat(/*turbopackIgnore: true*/ path.join(repoDir, '.git'));
+    hasGitDir = await hasGitDirectory(repoDir);
+    storedMeta = await readStoredRepoMeta(repoDir);
+    if (!hasGitDir && !storedMeta) {
+      return { text: 'ریپازیتوری انتخاب‌شده روی سرور موجود نیست.', referencedFiles: [] };
+    }
   } catch {
     return { text: 'ریپازیتوری انتخاب‌شده روی سرور موجود نیست.', referencedFiles: [] };
   }
@@ -781,23 +1193,36 @@ export async function buildRepoContext(
   const tree = await getRepoTree(repoId, budget.treeFetchLimit);
   const files = tree.filter((t) => t.type === 'file').map((t) => t.path);
 
-  const commitsRaw = await runReadOnlyGit(
-    ['log', '-n', deep ? '25' : '15', '--pretty=format:%h (%cs) %s'],
-    { cwd: repoDir }
-  ).catch(() => '');
+  const useGitHistory = hasGitDir && storedMeta?.mode !== 'github_api';
 
-  const headCommitHash = await runReadOnlyGit(['rev-parse', '--short', 'HEAD'], {
-    cwd: repoDir,
-  }).catch(() => undefined);
+  const commitsRaw = useGitHistory
+    ? await runReadOnlyGit(['log', '-n', deep ? '25' : '15', '--pretty=format:%h (%cs) %s'], {
+        cwd: repoDir,
+      }).catch(() => '')
+    : (storedMeta?.commits || [])
+        .map((c) => `${c.hash} (${c.date}) ${c.message}`)
+        .join('\n');
 
-  const recentChangedRaw = await runReadOnlyGit(
-    ['log', '-n', deep ? '10' : '6', '--name-only', '--pretty=format:---COMMIT %h %s---'],
-    { cwd: repoDir }
-  ).catch(() => '');
+  const headCommitHash = useGitHistory
+    ? await runReadOnlyGit(['rev-parse', '--short', 'HEAD'], { cwd: repoDir }).catch(
+        () => undefined
+      )
+    : storedMeta?.headSha
+    ? storedMeta.headSha.slice(0, 7)
+    : storedMeta?.commits?.[0]?.hash;
 
-  const branch = await runReadOnlyGit(['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: repoDir }).catch(
-    () => 'main'
-  );
+  const recentChangedRaw = useGitHistory
+    ? await runReadOnlyGit(
+        ['log', '-n', deep ? '10' : '6', '--name-only', '--pretty=format:---COMMIT %h %s---'],
+        { cwd: repoDir }
+      ).catch(() => '')
+    : (storedMeta?.latestCommitFiles || []).map((f) => f.path).join('\n');
+
+  const branch = useGitHistory
+    ? await runReadOnlyGit(['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: repoDir }).catch(
+        () => 'main'
+      )
+    : storedMeta?.branch || 'main';
 
   // Ordered priority selection so critical, queried, and changed files always fit first
   const candidateSet = new Set<string>();

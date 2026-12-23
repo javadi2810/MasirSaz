@@ -42,8 +42,8 @@ export function SectionHelpButton({
     : 'p-1';
 
   const toneClass = onDarkActive
-    ? 'text-slate-300 dark:text-slate-600 hover:text-white dark:hover:text-slate-900 hover:bg-white/10 dark:hover:bg-slate-900/10'
-    : 'text-slate-400 dark:text-slate-500 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40';
+    ? 'text-[#121214]/70 hover:text-[#121214] hover:bg-black/10'
+    : 'text-zinc-400 dark:text-[#a1a1aa] hover:text-amber-600 dark:hover:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-500/10';
 
   return (
     <>
@@ -76,13 +76,13 @@ export function SectionHelpButton({
               onClick={() => setOpen(false)}
               aria-hidden="true"
             />
-            <div className="relative z-10 w-full max-w-md rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0F141F] shadow-2xl overflow-hidden">
-              <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-slate-200 dark:border-slate-800">
+            <div className="relative z-10 w-full max-w-md rounded-xl border border-zinc-200 dark:border-[rgba(244,244,245,0.08)] bg-white dark:bg-[#18181b] shadow-2xl overflow-hidden">
+              <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-zinc-200 dark:border-[rgba(244,244,245,0.08)]">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <HelpCircle className="w-5 h-5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                  <HelpCircle className="w-5 h-5 text-amber-600 dark:text-amber-500 shrink-0" />
                   <h2
                     id={`help-title-${sectionId}`}
-                    className="text-base font-bold text-slate-900 dark:text-slate-50 truncate"
+                    className="text-base font-bold text-zinc-900 dark:text-[#f4f4f5] truncate"
                   >
                     {info.title}
                   </h2>
@@ -91,26 +91,26 @@ export function SectionHelpButton({
                   type="button"
                   onClick={() => setOpen(false)}
                   aria-label="بستن راهنما"
-                  className="p-1.5 -ml-1.5 rounded-lg text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+                  className="p-1.5 -ml-1.5 rounded-lg text-zinc-500 hover:text-zinc-800 dark:text-[#a1a1aa] dark:hover:text-[#f4f4f5] hover:bg-zinc-100 dark:hover:bg-white/5 cursor-pointer shrink-0"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
 
               <div className="px-5 py-4 space-y-4 text-sm">
-                <p className="text-slate-700 dark:text-slate-300 leading-7">
+                <p className="text-zinc-700 dark:text-zinc-300 leading-7">
                   {info.summary}
                 </p>
 
                 {info.steps.length > 0 && (
                   <div className="space-y-2">
-                    <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                    <div className="text-xs font-semibold text-zinc-500 dark:text-[#a1a1aa]">
                       چطور از این قسمت استفاده کنم؟
                     </div>
-                    <ul className="space-y-2 text-xs text-slate-700 dark:text-slate-300 leading-6">
+                    <ul className="space-y-2 text-xs text-zinc-700 dark:text-zinc-300 leading-6">
                       {info.steps.map((step, i) => (
                         <li key={i} className="flex items-start gap-2">
-                          <span className="mt-0.5 inline-flex items-center justify-center w-5 h-5 rounded-md bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 font-mono text-[11px] font-semibold shrink-0 tabular-nums">
+                          <span className="mt-0.5 inline-flex items-center justify-center w-5 h-5 rounded-md bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-400 font-mono text-[11px] font-semibold shrink-0 tabular-nums">
                             {i + 1}
                           </span>
                           <span>{step}</span>
@@ -121,8 +121,8 @@ export function SectionHelpButton({
                 )}
 
                 {info.tip && (
-                  <div className="rounded-lg bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 px-3.5 py-2.5 text-xs text-slate-600 dark:text-slate-400 leading-6">
-                    <span className="font-semibold text-slate-800 dark:text-slate-200">
+                  <div className="rounded-lg bg-zinc-50 dark:bg-white/[0.03] border border-zinc-200 dark:border-[rgba(244,244,245,0.08)] px-3.5 py-2.5 text-xs text-zinc-600 dark:text-[#a1a1aa] leading-6">
+                    <span className="font-semibold text-zinc-800 dark:text-[#f4f4f5]">
                       نکته:{' '}
                     </span>
                     {info.tip}
@@ -130,11 +130,11 @@ export function SectionHelpButton({
                 )}
               </div>
 
-              <div className="px-5 py-3 border-t border-slate-200 dark:border-slate-800 flex justify-end bg-slate-50/70 dark:bg-[#0D111A]">
+              <div className="px-5 py-3 border-t border-zinc-200 dark:border-[rgba(244,244,245,0.08)] flex justify-end bg-zinc-50/70 dark:bg-[#121214]">
                 <button
                   type="button"
                   onClick={() => setOpen(false)}
-                  className="px-4 py-2 rounded-lg bg-slate-900 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white text-white dark:text-slate-900 text-xs font-medium cursor-pointer transition-colors"
+                  className="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-[#121214] text-xs font-semibold cursor-pointer transition-colors"
                 >
                   متوجه شدم
                 </button>

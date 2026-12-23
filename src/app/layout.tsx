@@ -22,21 +22,21 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: 'cover',
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#F8FAFC' },
-    { media: '(prefers-color-scheme: dark)', color: '#0B0F17' },
+    { media: '(prefers-color-scheme: light)', color: '#FAFAFA' },
+    { media: '(prefers-color-scheme: dark)', color: '#121214' },
   ],
 };
 
 export const metadata: Metadata = {
-  title: 'MasirSaz — برنامه‌ریزی هوشمند پروژه و نقشه راه',
+  title: 'masirSaz',
   description:
     'میز کار فارسی و هوشمند برای کلون و پول امن گیت‌هاب، ایده‌های ساختاریافته، نقشه راه حرفه‌ای، نقد کامل کد، پرامپت‌های آماده کپی و بررسی خودکار بعد از Pull.',
-  applicationName: 'MasirSaz',
+  applicationName: 'masirSaz',
   manifest: '/manifest.webmanifest',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',
-    title: 'MasirSaz',
+    title: 'masirSaz',
   },
   formatDetection: {
     telephone: false,
@@ -50,7 +50,7 @@ export const metadata: Metadata = {
     apple: [{ url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
   },
   openGraph: {
-    title: 'MasirSaz — برنامه‌ریزی هوشمند پروژه و نقشه راه',
+    title: 'masirSaz',
     description:
       'میز کار فارسی برای کلون و پول امن گیت‌هاب، نقشه راه، نقد کامل کد و پرامپت‌های حرفه‌ای.',
     type: 'website',
@@ -68,7 +68,7 @@ export default function RootLayout({
       className={`dark ${vazirmatn.variable} ${jetbrainsMono.variable}`}
       suppressHydrationWarning
     >
-      <body className="bg-slate-50 text-slate-900 dark:bg-[#0B0F17] dark:text-slate-100 antialiased selection:bg-indigo-500/20 selection:text-indigo-700 dark:selection:text-indigo-300">
+      <body className="bg-zinc-50 text-zinc-900 dark:bg-[#121214] dark:text-[#f4f4f5] antialiased selection:bg-amber-500 selection:text-[#121214]">
         {children}
         <PWARegister />
         <OfflineIndicator />

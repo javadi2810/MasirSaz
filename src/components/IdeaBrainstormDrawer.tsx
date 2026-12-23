@@ -222,9 +222,9 @@ export function IdeaBrainstormDrawer({
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-[2px]">
       <div className="absolute inset-0" onClick={onClose} aria-hidden="true" />
-      <aside className="relative z-10 w-full max-w-2xl h-full bg-white dark:bg-[#0F141F] border-r border-slate-200 dark:border-slate-800 flex flex-col">
+      <aside className="relative z-10 w-full max-w-2xl h-full bg-white dark:bg-[#18181b] border-r border-slate-200 dark:border-[rgba(244,244,245,0.08)] flex flex-col">
         {/* Header */}
-        <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-slate-200 dark:border-slate-800 shrink-0">
+        <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-slate-200 dark:border-[rgba(244,244,245,0.08)] shrink-0">
           <div className="min-w-0">
             <div className="text-xs text-slate-500 dark:text-slate-400">
               بررسی تخصصی قبل از ثبت ایده · {project.name}
@@ -238,7 +238,7 @@ export function IdeaBrainstormDrawer({
               <button
                 type="button"
                 onClick={handleReset}
-                className="px-2.5 py-1.5 rounded-lg text-xs text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap"
+                className="px-2.5 py-1.5 rounded-lg text-xs text-slate-500 hover:bg-slate-100 dark:hover:bg-white/[0.06] cursor-pointer whitespace-nowrap"
               >
                 گفتگوی جدید
               </button>
@@ -247,7 +247,7 @@ export function IdeaBrainstormDrawer({
               type="button"
               onClick={onClose}
               aria-label="بستن"
-              className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 cursor-pointer"
+              className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-white/[0.06] hover:text-slate-900 dark:hover:text-slate-100 cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
@@ -267,7 +267,7 @@ export function IdeaBrainstormDrawer({
                     key={ex}
                     type="button"
                     onClick={() => void handleSend(ex)}
-                    className="text-right px-3.5 py-2.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-indigo-500/60 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors cursor-pointer leading-6"
+                    className="text-right px-3.5 py-2.5 text-xs rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.1)] text-slate-700 dark:text-slate-300 hover:border-amber-500/60 hover:text-amber-600 dark:hover:text-amber-400 transition-colors cursor-pointer leading-6"
                   >
                     {ex}
                   </button>
@@ -284,8 +284,8 @@ export function IdeaBrainstormDrawer({
               <div
                 className={`max-w-[92%] rounded-xl px-4 py-3 ${
                   msg.role === 'user'
-                    ? 'bg-indigo-600 text-white'
-                    : 'bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-100'
+                    ? 'bg-amber-500 text-[#121214] font-semibold'
+                    : 'bg-slate-50 dark:bg-[#121214] border border-slate-200 dark:border-[rgba(244,244,245,0.08)] text-slate-800 dark:text-slate-100'
                 }`}
               >
                 {msg.role === 'user' ? (
@@ -299,7 +299,7 @@ export function IdeaBrainstormDrawer({
                 {msg.referencedFiles && msg.referencedFiles.length > 0 && (
                   <div
                     dir="ltr"
-                    className="mt-2 pt-2 border-t border-slate-200/70 dark:border-slate-800 text-[11px] font-mono text-slate-500 dark:text-slate-400"
+                    className="mt-2 pt-2 border-t border-slate-200/70 dark:border-[rgba(244,244,245,0.08)] text-[11px] font-mono text-slate-500 dark:text-slate-400"
                   >
                     Ref: {msg.referencedFiles.slice(0, 4).join(', ')}
                   </div>
@@ -310,7 +310,7 @@ export function IdeaBrainstormDrawer({
 
           {loading && (
             <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-              <Loader2 className="w-4 h-4 animate-spin text-indigo-500" />
+              <Loader2 className="w-4 h-4 animate-spin text-amber-500" />
               <span>در حال بررسی ایده از نظر محصول، کد واقعی و ریسک‌ها...</span>
             </div>
           )}
@@ -349,7 +349,7 @@ export function IdeaBrainstormDrawer({
                   </div>
                 )}
                 {evaluation.recommendation && (
-                  <div className="pt-2 border-t border-slate-200/70 dark:border-slate-700/60">
+                  <div className="pt-2 border-t border-slate-200/70 dark:border-[rgba(244,244,245,0.1)]/60">
                     <span className="font-semibold text-slate-900 dark:text-slate-100">جمع‌بندی: </span>
                     <span>{evaluation.recommendation}</span>
                   </div>
@@ -357,7 +357,7 @@ export function IdeaBrainstormDrawer({
               </div>
 
               {evaluation.suggestedIdea && (
-                <div className="pt-3 border-t border-slate-200/80 dark:border-slate-700/70 space-y-2.5">
+                <div className="pt-3 border-t border-slate-200/80 dark:border-[rgba(244,244,245,0.1)]/70 space-y-2.5">
                   <div className="text-xs font-medium text-slate-700 dark:text-slate-300">
                     {evaluation.readyToAdd
                       ? 'این ایده تأیید شد — در صورت تمایل ویرایش کن و به لیست ایده‌ها اضافه کن:'
@@ -368,13 +368,13 @@ export function IdeaBrainstormDrawer({
                       value={draftTitle}
                       onChange={(e) => setDraftTitle(e.target.value)}
                       placeholder="عنوان نهایی ایده"
-                      className="flex-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="flex-1 rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.1)] bg-white dark:bg-[#121214] px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-amber-500"
                     />
                     <select
                       value={draftPriority}
                       onChange={(e) => setDraftPriority(e.target.value as PriorityLevel)}
                       aria-label="اولویت نهایی ایده"
-                      className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-2 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.1)] bg-white dark:bg-[#121214] px-2.5 py-2 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-500"
                     >
                       <option value="critical">بحرانی</option>
                       <option value="high">بالا</option>
@@ -386,7 +386,7 @@ export function IdeaBrainstormDrawer({
                     value={draftDesc}
                     onChange={(e) => setDraftDesc(e.target.value)}
                     placeholder="توضیح نهایی ایده"
-                    className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.1)] bg-white dark:bg-[#121214] px-3 py-2 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-500"
                   />
                   <div className="space-y-1">
                     <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400">
@@ -398,7 +398,7 @@ export function IdeaBrainstormDrawer({
                       rows={3}
                       dir="auto"
                       placeholder="پرامپت ساخت ایده که توسط هوش مصنوعی تنظیم شده است..."
-                      className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs leading-6 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="w-full rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.1)] bg-white dark:bg-[#121214] px-3 py-2 text-xs leading-6 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-500"
                     />
                   </div>
                   <button
@@ -443,7 +443,7 @@ export function IdeaBrainstormDrawer({
             e.preventDefault();
             void handleSend();
           }}
-          className="px-5 py-4 border-t border-slate-200 dark:border-slate-800 shrink-0"
+          className="px-5 py-4 border-t border-slate-200 dark:border-[rgba(244,244,245,0.08)] shrink-0"
         >
           <AttachmentPreviewStrip
             attachments={attachments}
@@ -468,12 +468,12 @@ export function IdeaBrainstormDrawer({
               }}
               rows={2}
               placeholder="ایده‌ات را توضیح بده یا تصویر/طرح/PDF بفرست تا از هر لحاظ چکش کنم..."
-              className="flex-1 resize-none rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="flex-1 resize-none rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.1)] bg-slate-50 dark:bg-[#121214] px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500"
             />
             <button
               type="submit"
               disabled={loading || (!input.trim() && attachments.length === 0)}
-              className="h-[46px] px-4 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-45 text-white inline-flex items-center gap-1.5 text-sm font-medium cursor-pointer whitespace-nowrap shrink-0"
+              className="h-[46px] px-4 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-45 text-[#121214] font-semibold inline-flex items-center gap-1.5 text-sm font-medium cursor-pointer whitespace-nowrap shrink-0"
             >
               <Send className="w-4 h-4" />
               <span>بررسی</span>

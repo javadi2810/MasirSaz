@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   DownloadCloud,
   GitBranch,
@@ -24,7 +24,7 @@ import {
   fetchRepoTreeApi,
   pullRepoApi,
 } from '@/lib/api';
-import { normalizeGitHubRepoUrl } from '@/lib/githubUrl';
+import { normalizeGitHubRepoUrl, parseGitHubRepoUrl } from '@/lib/githubUrl';
 import { SectionHelpButton } from '@/components/SectionHelpButton';
 import { CopyButton } from '@/components/CopyButton';
 import { NestedFileTree } from '@/components/NestedFileTree';
@@ -75,6 +75,7 @@ interface RepoViewProps {
   onRepoSynced: (repo: RepoSummary, url: string) => void;
   autoCloneUrl?: string | null;
   onAutoCloneConsumed?: () => void;
+  onOpenSettings?: () => void;
 }
 
 export function RepoView({
@@ -85,11 +86,15 @@ export function RepoView({
   onRepoSynced,
   autoCloneUrl,
   onAutoCloneConsumed,
+  onOpenSettings,
 }: RepoViewProps) {
   const [urlInput, setUrlInput] = useState(project.repoUrl || '');
   const [syncing, setSyncing] = useState<'clone' | 'pull' | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [tokenWarning, setTokenWarning] = useState('');
+  const syncingRef = useRef(false);
+  const lastAutoCloneRef = useRef<string | null>(null);
   const [tree, setTree] = useState<TreeEntry[]>([]);
   const [latestCommitChanges, setLatestCommitChanges] = useState<CommitChangedFile[]>(
     project.repoMeta?.latestCommitFiles || []
@@ -195,10 +200,12 @@ export function RepoView({
 
   const executeClone = async (rawTarget: string) => {
     const cleaned = normalizeGitHubRepoUrl(rawTarget);
-    if (!cleaned || syncing) return;
+    if (!cleaned || syncingRef.current) return;
+    syncingRef.current = true;
     setUrlInput(cleaned);
     setError('');
     setNotice('');
+    setTokenWarning('');
     setSyncing('clone');
     try {
       const res = await cloneRepoApi(cleaned, settings);
@@ -208,15 +215,22 @@ export function RepoView({
           ? 'ریپازیتوری از قبل موجود بود و آخرین تغییرات با Pull دریافت شد.'
           : 'ریپازیتوری با موفقیت کلون شد.'
       );
+      if (res.tokenIgnored) {
+        setTokenWarning(
+          'مخزن عمومی با موفقیت کلون شد، اما توکن گیت‌هاب ذخیره‌شده در تنظیمات نامعتبر یا حاوی کاراکتر اضافه بود و نادیده گرفته شد.'
+        );
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'خطا در کلون کردن ریپازیتوری.');
     } finally {
+      syncingRef.current = false;
       setSyncing(null);
     }
   };
 
   useEffect(() => {
-    if (!autoCloneUrl) return;
+    if (!autoCloneUrl || lastAutoCloneRef.current === autoCloneUrl) return;
+    lastAutoCloneRef.current = autoCloneUrl;
     onAutoCloneConsumed?.();
     void executeClone(autoCloneUrl);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -228,17 +242,46 @@ export function RepoView({
   };
 
   const handlePull = async () => {
-    if (!project.repoId || syncing) return;
+    if ((!project.repoId && !project.repoUrl) || syncingRef.current) return;
+    syncingRef.current = true;
     setError('');
     setNotice('');
+    setTokenWarning('');
     setSyncing('pull');
     try {
-      const res = await pullRepoApi(project.repoId, settings);
-      onRepoSynced(res.repo, res.repo.url);
+      let repo: RepoSummary;
+      let tokenIgnored = false;
+      if (project.repoId) {
+        try {
+          const res = await pullRepoApi(project.repoId, settings);
+          repo = res.repo;
+          tokenIgnored = Boolean(res.tokenIgnored);
+        } catch (pullErr) {
+          const fallbackUrl = normalizeGitHubRepoUrl(project.repoUrl || urlInput);
+          if (parseGitHubRepoUrl(fallbackUrl)) {
+            const cloned = await cloneRepoApi(fallbackUrl, settings);
+            repo = cloned.repo;
+            tokenIgnored = Boolean(cloned.tokenIgnored);
+          } else {
+            throw pullErr;
+          }
+        }
+      } else {
+        const cloned = await cloneRepoApi(project.repoUrl || urlInput, settings);
+        repo = cloned.repo;
+        tokenIgnored = Boolean(cloned.tokenIgnored);
+      }
+      onRepoSynced(repo, repo.url);
       setNotice('آخرین تغییرات با Pull دریافت شد.');
+      if (tokenIgnored) {
+        setTokenWarning(
+          'دریافت تغییرات مخزن عمومی انجام شد، اما توکن گیت‌هاب ذخیره‌شده در تنظیمات نامعتبر یا حاوی کاراکتر اضافه بود و نادیده گرفته شد.'
+        );
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'خطا در دریافت تغییرات جدید.');
     } finally {
+      syncingRef.current = false;
       setSyncing(null);
     }
   };
@@ -277,7 +320,7 @@ export function RepoView({
       {/* Clone / Pull form */}
       <form
         onSubmit={handleClone}
-        className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F141F] p-3.5 sm:p-5 space-y-2.5 sm:space-y-3"
+        className="rounded-xl border border-slate-200 dark:border-[rgba(244,244,245,0.08)] bg-white dark:bg-[#18181b] p-3.5 sm:p-5 space-y-2.5 sm:space-y-3"
       >
         <label className="block text-[12px] sm:text-xs font-medium text-slate-700 dark:text-slate-300">
           آدرس HTTPS ریپازیتوری گیت‌هاب
@@ -304,19 +347,19 @@ export function RepoView({
             }}
             onPaste={(e) => {
               const pasted = e.clipboardData.getData('text');
-              const normalized = normalizeGitHubRepoUrl(pasted);
-              if (normalized && normalized !== pasted) {
+              const parsed = parseGitHubRepoUrl(pasted);
+              if (parsed && parsed.url !== pasted) {
                 e.preventDefault();
-                setUrlInput(normalized);
+                setUrlInput(parsed.url);
               }
             }}
             placeholder="https://github.com/owner/repo یا owner/repo"
-            className="flex-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 sm:px-3.5 py-2 sm:py-2.5 text-[12.5px] sm:text-sm font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="flex-1 rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.1)] bg-slate-50 dark:bg-[#121214] px-3 sm:px-3.5 py-2 sm:py-2.5 text-[12.5px] sm:text-sm font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-amber-500"
           />
           <button
             type="submit"
             disabled={syncing !== null}
-            className="inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2 sm:py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-[12.5px] sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2 sm:py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-[#121214] font-semibold text-[12.5px] sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             {syncing === 'clone' ? (
               <Loader2 className="w-4 h-4 animate-spin" />
@@ -330,7 +373,7 @@ export function RepoView({
               type="button"
               onClick={handlePull}
               disabled={syncing !== null}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2 sm:py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 text-slate-700 dark:text-slate-200 text-[12.5px] sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2 sm:py-2.5 rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.1)] bg-white dark:bg-[#121214] hover:bg-slate-50 dark:hover:bg-white/[0.06] disabled:opacity-50 text-slate-700 dark:text-slate-200 text-[12.5px] sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               {syncing === 'pull' ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -342,8 +385,31 @@ export function RepoView({
           )}
         </div>
         {error && (
-          <div className="rounded-lg border border-red-300 dark:border-red-900 bg-red-50 dark:bg-red-950/30 px-3.5 py-2.5 text-xs leading-6 break-words text-red-700 dark:text-red-300">
-            {error}
+          <div className="rounded-lg border border-red-300 dark:border-red-900 bg-red-50 dark:bg-red-950/30 px-3.5 py-2.5 text-xs leading-6 break-words text-red-700 dark:text-red-300 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <span>{error}</span>
+            {onOpenSettings && (error.includes('توکن') || error.includes('خصوصی')) && (
+              <button
+                type="button"
+                onClick={onOpenSettings}
+                className="inline-flex items-center justify-center px-3 py-1.5 rounded-lg border border-red-300 dark:border-red-800 bg-white dark:bg-[#121214] hover:bg-red-100/70 dark:hover:bg-red-950/50 text-red-700 dark:text-red-300 text-xs font-medium cursor-pointer whitespace-nowrap shrink-0"
+              >
+                بررسی تنظیمات توکن
+              </button>
+            )}
+          </div>
+        )}
+        {tokenWarning && (
+          <div className="rounded-lg border border-amber-400/50 bg-amber-50/80 dark:bg-amber-950/25 px-3.5 py-2.5 text-xs leading-6 text-amber-800 dark:text-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <span>{tokenWarning}</span>
+            {onOpenSettings && (
+              <button
+                type="button"
+                onClick={onOpenSettings}
+                className="inline-flex items-center justify-center px-3 py-1.5 rounded-lg border border-amber-400/60 bg-white dark:bg-[#121214] hover:bg-amber-100/70 dark:hover:bg-amber-950/50 text-amber-800 dark:text-amber-200 text-xs font-medium cursor-pointer whitespace-nowrap shrink-0"
+              >
+                اصلاح توکن در تنظیمات
+              </button>
+            )}
           </div>
         )}
         {notice && (
@@ -364,7 +430,7 @@ export function RepoView({
 
       {/* Repo meta & commits */}
       {project.repoMeta && (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 border-y border-slate-200 dark:border-slate-800 py-4 text-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 border-y border-slate-200 dark:border-[rgba(244,244,245,0.08)] py-4 text-xs">
           <div className="space-y-1">
             <div className="text-slate-500 dark:text-slate-400">مخزن متصل</div>
             <div dir="ltr" className="font-mono font-medium text-slate-900 dark:text-slate-100">
@@ -396,7 +462,7 @@ export function RepoView({
 
       {/* Files changed in the latest commit */}
       {project.repoId && latestCommitChanges.length > 0 && (
-        <section className="rounded-xl border border-amber-500/35 bg-white dark:bg-[#0F141F] p-3.5 sm:p-4 space-y-3">
+        <section className="rounded-xl border border-amber-500/35 bg-white dark:bg-[#18181b] p-3.5 sm:p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <GitCommitHorizontal className="w-4 h-4 text-amber-500 shrink-0" />
@@ -458,7 +524,7 @@ export function RepoView({
                     isDeleted ? 'cursor-not-allowed' : 'cursor-pointer'
                   } ${
                     isActive
-                      ? 'border-indigo-500 bg-indigo-600 text-white shadow-xs'
+                      ? 'border-amber-500 bg-amber-500 text-[#121214] font-semibold shadow-xs'
                       : meta.chipClass
                   }`}
                 >
@@ -481,8 +547,8 @@ export function RepoView({
       {project.repoId && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
           {/* Tree */}
-          <div className="lg:col-span-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F141F] flex flex-col max-h-[560px] overflow-hidden">
-            <div className="p-3 border-b border-slate-200 dark:border-slate-800 space-y-2 shrink-0">
+          <div className="lg:col-span-4 rounded-xl border border-slate-200 dark:border-[rgba(244,244,245,0.08)] bg-white dark:bg-[#18181b] flex flex-col max-h-[560px] overflow-hidden">
+            <div className="p-3 border-b border-slate-200 dark:border-[rgba(244,244,245,0.08)] space-y-2 shrink-0">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                   ساختار پوشه‌ها و فایل‌های ریپازیتوری
@@ -494,7 +560,7 @@ export function RepoView({
                       onClick={() => setOnlyChangedFilter((v) => !v)}
                       className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                         onlyChangedFilter
-                          ? 'border-amber-500 bg-amber-500 text-white'
+                          ? 'border-amber-500 bg-amber-500 text-[#121214] font-semibold'
                           : 'border-amber-400/50 bg-amber-50/70 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-950/50'
                       }`}
                     >
@@ -515,7 +581,7 @@ export function RepoView({
                   value={treeFilter}
                   onChange={(e) => setTreeFilter(e.target.value)}
                   placeholder="فیلتر فایل‌ها..."
-                  className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 pr-8 pl-3 py-1.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.1)] bg-slate-50 dark:bg-[#121214] pr-8 pl-3 py-1.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-amber-500"
                 />
               </div>
             </div>
@@ -545,7 +611,7 @@ export function RepoView({
           </div>
 
           {/* Viewer */}
-          <div className="lg:col-span-8 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-950 text-slate-100 flex flex-col max-h-[560px] overflow-hidden">
+          <div className="lg:col-span-8 rounded-xl border border-slate-200 dark:border-[rgba(244,244,245,0.08)] bg-slate-950 text-slate-100 flex flex-col max-h-[560px] overflow-hidden">
             <div className="flex items-center justify-between gap-2 px-4 py-2.5 border-b border-slate-800 bg-slate-900 shrink-0">
               <div className="flex items-center gap-2 min-w-0">
                 <code dir="ltr" className="text-xs font-mono text-slate-300 truncate">
@@ -599,7 +665,7 @@ export function RepoView({
           <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
             آخرین کامیت‌های مخزن
           </h2>
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F141F] divide-y divide-slate-200 dark:divide-slate-800 overflow-hidden">
+          <div className="rounded-xl border border-slate-200 dark:border-[rgba(244,244,245,0.08)] bg-white dark:bg-[#18181b] divide-y divide-slate-200 dark:divide-slate-800 overflow-hidden">
             {project.repoMeta.commits.map((c, idx) => {
               const isLatest = idx === 0;
               return (
@@ -621,7 +687,7 @@ export function RepoView({
                     className={`shrink-0 ${
                       isLatest
                         ? 'font-bold text-emerald-700 dark:text-emerald-300'
-                        : 'text-indigo-600 dark:text-indigo-400'
+                        : 'text-amber-600 dark:text-amber-500'
                     }`}
                   >
                     {c.hash}

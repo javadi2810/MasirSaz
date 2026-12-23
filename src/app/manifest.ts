@@ -12,8 +12,8 @@ type ExtendedManifest = MetadataRoute.Manifest & {
 export default function manifest(): ExtendedManifest {
   return {
     id: '/',
-    name: 'MasirSaz — برنامه‌ریزی هوشمند پروژه',
-    short_name: 'MasirSaz',
+    name: 'masirSaz',
+    short_name: 'masirSaz',
     description:
       'میز کار فارسی برای کلون امن گیت‌هاب، نقشه راه، نقد کد، طراحی و پرامپت‌های حرفه‌ای.',
     start_url: '/?source=pwa',
@@ -24,8 +24,8 @@ export default function manifest(): ExtendedManifest {
     orientation: 'any',
     lang: 'fa',
     dir: 'rtl',
-    background_color: '#0B0F17',
-    theme_color: '#0B0F17',
+    background_color: '#121214',
+    theme_color: '#121214',
     categories: ['developer', 'productivity', 'utilities'],
     launch_handler: {
       client_mode: 'focus-existing',

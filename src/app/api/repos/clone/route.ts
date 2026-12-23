@@ -12,8 +12,8 @@ export async function POST(req: NextRequest) {
     if (!url) {
       return NextResponse.json({ error: 'لطفاً آدرس ریپازیتوری گیت‌هاب را وارد کنید.' }, { status: 400 });
     }
-    const { summary, action } = await cloneOrPullRepo(url, readGitHubToken(req.headers));
-    return NextResponse.json({ repo: summary, action });
+    const { summary, action, tokenIgnored } = await cloneOrPullRepo(url, readGitHubToken(req.headers));
+    return NextResponse.json({ repo: summary, action, ...(tokenIgnored ? { tokenIgnored: true } : {}) });
   } catch (err) {
     return jsonError(400, err);
   }

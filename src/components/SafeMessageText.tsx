@@ -23,7 +23,7 @@ export function SafeMessageText({ text }: { text: string }) {
             <div
               key={i}
               dir="ltr"
-              className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-950 text-slate-100 overflow-hidden"
+              className="rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.08)] bg-slate-950 text-slate-100 overflow-hidden"
             >
               <div className="flex items-center justify-between px-3 py-1.5 border-b border-slate-800 bg-slate-900 text-xs text-slate-400">
                 <span className="font-mono">{lang || 'code'}</span>
@@ -70,7 +70,7 @@ function renderInlineFormatting(line: string): React.ReactNode[] {
         <code
           key={idx}
           dir="ltr"
-          className="inline-block px-1.5 py-0.5 mx-0.5 rounded bg-slate-100 dark:bg-slate-800 text-indigo-700 dark:text-indigo-300 font-mono text-[12px]"
+          className="inline-block px-1.5 py-0.5 mx-0.5 rounded bg-slate-100 dark:bg-white/[0.06] text-amber-700 dark:text-amber-400 font-mono text-[12px]"
         >
           {part.slice(1, -1)}
         </code>

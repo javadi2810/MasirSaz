@@ -1525,9 +1525,20 @@ export function MasirSazApp() {
     }
     setQuickPulling(true);
     try {
-      const res = activeProject.repoId
-        ? await pullRepoApi(activeProject.repoId, aiSettingsRef.current)
-        : await cloneRepoApi(activeProject.repoUrl, aiSettingsRef.current);
+      let res: { repo: RepoSummary };
+      if (activeProject.repoId) {
+        try {
+          res = await pullRepoApi(activeProject.repoId, aiSettingsRef.current);
+        } catch (pullErr) {
+          if (activeProject.repoUrl) {
+            res = await cloneRepoApi(activeProject.repoUrl, aiSettingsRef.current);
+          } else {
+            throw pullErr;
+          }
+        }
+      } else {
+        res = await cloneRepoApi(activeProject.repoUrl, aiSettingsRef.current);
+      }
       handleRepoSynced(res.repo, res.repo.url);
       setRepoSyncStatuses((prev) => ({
         ...prev,
@@ -1697,27 +1708,33 @@ export function MasirSazApp() {
   const activeNavLabel = NAV_ITEMS.find((n) => n.id === activeTab)?.label || '';
 
   const sidebarContent = (
-    <div className="flex flex-col h-full bg-white dark:bg-[#0D111A] border-l border-slate-200 dark:border-slate-800">
+    <div className="flex flex-col h-full bg-white dark:bg-[#18181b] border-l border-zinc-200 dark:border-[rgba(244,244,245,0.08)]">
       {/* Brand */}
-      <div className="h-12 sm:h-14 px-4 sm:px-5 flex items-center justify-between border-b border-slate-200 dark:border-slate-800 shrink-0">
-        <span dir="ltr" className="text-[15px] sm:text-base font-bold tracking-tight text-slate-900 dark:text-slate-50 whitespace-nowrap shrink-0">
-          MasirSaz
-        </span>
+      <div className="h-16 px-5 flex items-center justify-between border-b border-zinc-200 dark:border-[rgba(244,244,245,0.08)] shrink-0">
+        <div className="flex items-center gap-2 min-w-0">
+          <span dir="ltr" className="font-mono text-[17px] font-bold tracking-tight text-zinc-900 dark:text-[#f4f4f5] whitespace-nowrap shrink-0">
+            masirSaz
+          </span>
+          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#10b981]/10 border border-[#10b981]/20 text-[10px] font-medium text-[#10b981] shrink-0">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#10b981]" />
+            فعال
+          </span>
+        </div>
         <button
           type="button"
           onClick={() => setMobileMenuOpen(false)}
           aria-label="بستن منو"
-          className="lg:hidden p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+          className="lg:hidden p-1.5 rounded-lg text-zinc-500 dark:text-[#a1a1aa] hover:bg-zinc-100 dark:hover:bg-white/5 cursor-pointer"
         >
           <X className="w-4 h-4 sm:w-5 sm:h-5" />
         </button>
       </div>
 
       {/* Project switcher */}
-      <div className="p-4 border-b border-slate-200 dark:border-slate-800 space-y-2.5 shrink-0">
+      <div className="p-4 border-b border-zinc-200 dark:border-[rgba(244,244,245,0.08)] space-y-2.5 shrink-0">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 min-w-0">
-            <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap">
+            <span className="text-[11px] font-medium text-zinc-500 dark:text-[#a1a1aa] whitespace-nowrap">
               پروژه‌های من
             </span>
             {projects.some((p) => Boolean(p.repoId)) && (
@@ -1727,7 +1744,7 @@ export function MasirSazApp() {
                 disabled={checkingAllRepos}
                 title="بررسی تغییرات جدید در گیت‌هاب برای همه پروژه‌ها"
                 aria-label="بررسی تغییرات جدید گیت‌هاب"
-                className="p-0.5 rounded text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 disabled:opacity-50 cursor-pointer shrink-0"
+                className="p-0.5 rounded text-zinc-400 dark:text-[#a1a1aa] hover:text-amber-600 dark:hover:text-amber-400 disabled:opacity-50 cursor-pointer shrink-0"
               >
                 <RefreshCw className={`w-3 h-3 ${checkingAllRepos ? 'animate-spin' : ''}`} />
               </button>
@@ -1738,7 +1755,7 @@ export function MasirSazApp() {
                 disabled={pullingAllRepos}
                 onClick={() => void handlePullAllProjects()}
                 title="دریافت آخرین تغییرات (Pull) برای همه پروژه‌های متصل"
-                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 hover:border-indigo-500/50 hover:text-indigo-600 dark:hover:text-indigo-400 text-[10px] font-medium text-slate-600 dark:text-slate-300 disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-zinc-200 dark:border-[rgba(244,244,245,0.08)] bg-zinc-50 dark:bg-white/[0.03] hover:border-amber-500/50 hover:text-amber-600 dark:hover:text-amber-400 text-[10px] font-medium text-zinc-600 dark:text-[#a1a1aa] disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
               >
                 {pullingAllRepos && <Loader2 className="w-2.5 h-2.5 animate-spin" />}
                 <span>Pull همه</span>
@@ -1751,15 +1768,15 @@ export function MasirSazApp() {
               setNewProjectOpen(true);
               setMobileMenuOpen(false);
             }}
-            className="inline-flex items-center gap-1 text-[11px] font-medium text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-600 dark:text-amber-500 hover:text-amber-500 dark:hover:text-amber-400 cursor-pointer whitespace-nowrap shrink-0"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>جدید</span>
           </button>
         </div>
         {projects.some((p) => Boolean(p.repoId || p.repoUrl)) && (
-          <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800">
-            <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
+          <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-zinc-50 dark:bg-white/[0.03] border border-zinc-200/80 dark:border-[rgba(244,244,245,0.08)]">
+            <span className="text-[11px] font-medium text-zinc-600 dark:text-[#a1a1aa]">
               Pull خودکار گیت‌هاب
             </span>
             <button
@@ -1780,13 +1797,13 @@ export function MasirSazApp() {
               }}
               className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10px] font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
                 autoPullEnabled
-                  ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/35'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700'
+                  ? 'bg-[#10b981]/10 text-emerald-700 dark:text-[#10b981] border-[#10b981]/30'
+                  : 'bg-zinc-100 dark:bg-white/5 text-zinc-500 dark:text-[#a1a1aa] border-zinc-200 dark:border-[rgba(244,244,245,0.08)]'
               }`}
             >
               <span
                 className={`w-1.5 h-1.5 rounded-full ${
-                  autoPullEnabled ? 'bg-emerald-500' : 'bg-slate-400'
+                  autoPullEnabled ? 'bg-[#10b981]' : 'bg-zinc-500'
                 }`}
               />
               <span>{autoPullEnabled ? 'فعال' : 'خاموش'}</span>
@@ -1803,10 +1820,10 @@ export function MasirSazApp() {
             return (
               <div
                 key={p.id}
-                className={`group flex items-center justify-between gap-1.5 rounded-lg px-2.5 py-2 text-xs transition-colors border ${
+                className={`group flex items-center justify-between gap-1.5 rounded-lg px-3 py-2.5 text-xs transition-colors border ${
                   isActive
-                    ? 'bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-200 border-indigo-200 dark:border-indigo-900/70 font-medium'
-                    : 'text-slate-700 dark:text-slate-300 border-transparent hover:bg-slate-100 dark:hover:bg-slate-800/70'
+                    ? 'bg-amber-500/[0.08] dark:bg-amber-500/[0.05] text-amber-800 dark:text-[#f4f4f5] border-amber-500/30 dark:border-amber-500/20 font-medium'
+                    : 'text-zinc-700 dark:text-[#a1a1aa] border-transparent hover:bg-zinc-100 dark:hover:bg-white/[0.03] hover:dark:text-[#f4f4f5]'
                 }`}
               >
                 <button
@@ -1823,26 +1840,26 @@ export function MasirSazApp() {
                         />
                       ) : syncInfo?.state === 'synced' ? (
                         <CheckCircle2
-                          className="w-3.5 h-3.5 text-emerald-500"
+                          className="w-3.5 h-3.5 text-[#10b981]"
                           aria-label="گیت‌هاب و فایل کلون‌شده کاملاً یکی و به‌روز هستند"
                         />
                       ) : syncInfo?.state === 'checking' || isPullingThis ? (
-                        <Loader2 className="w-3 h-3 animate-spin text-indigo-500" />
+                        <Loader2 className="w-3 h-3 animate-spin text-amber-500" />
                       ) : (
                         <GitBranch
-                          className="w-3.5 h-3.5 text-slate-400"
+                          className="w-3.5 h-3.5 text-zinc-400 dark:text-[#a1a1aa]"
                           aria-label={syncInfo?.error || 'متصل به گیت‌هاب'}
                         />
                       )
                     ) : p.repoUrl ? (
                       <GitBranch
-                        className="w-3.5 h-3.5 text-slate-400"
+                        className="w-3.5 h-3.5 text-zinc-400 dark:text-[#a1a1aa]"
                         aria-label="دارای لینک گیت‌هاب — آماده Pull/کلون"
                       />
                     ) : (
                       <span
                         title="به گیت‌هاب متصل نیست"
-                        className="block w-2 h-2 rounded-full bg-slate-300 dark:bg-slate-700"
+                        className="block w-2 h-2 rounded-full bg-zinc-300 dark:bg-zinc-700"
                       />
                     )}
                   </span>
@@ -1851,7 +1868,7 @@ export function MasirSazApp() {
                     {repoLabel && (
                       <span
                         dir="ltr"
-                        className="block text-[10px] font-mono text-slate-400 dark:text-slate-500 truncate text-right"
+                        className="block text-[10px] font-mono text-zinc-400 dark:text-[#a1a1aa]/80 truncate text-right"
                       >
                         {repoLabel}
                       </span>
@@ -1884,10 +1901,10 @@ export function MasirSazApp() {
                       aria-label={`Pull ${p.name}`}
                       className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] font-semibold transition-colors cursor-pointer whitespace-nowrap disabled:opacity-55 ${
                         syncInfo?.state === 'needs_pull'
-                          ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/40 hover:bg-amber-500/25'
+                          ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/40 hover:bg-amber-500/25'
                           : syncInfo?.state === 'synced'
-                          ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/20'
-                          : 'bg-slate-100 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-500/50 hover:text-indigo-600 dark:hover:text-indigo-300'
+                          ? 'bg-[#10b981]/10 text-emerald-700 dark:text-[#10b981] border-[#10b981]/30 hover:bg-[#10b981]/20'
+                          : 'bg-zinc-100 dark:bg-white/[0.04] text-zinc-700 dark:text-[#f4f4f5] border-zinc-200 dark:border-[rgba(244,244,245,0.08)] hover:border-amber-500/50 hover:text-amber-600 dark:hover:text-amber-400'
                       }`}
                     >
                       {isPullingThis ? (
@@ -1904,7 +1921,7 @@ export function MasirSazApp() {
                       type="button"
                       onClick={() => handleDeleteProject(p.id)}
                       aria-label={`حذف ${p.name}`}
-                      className="opacity-100 lg:opacity-0 lg:group-hover:opacity-100 p-1 text-slate-400 hover:text-red-500 transition-opacity cursor-pointer"
+                      className="opacity-100 lg:opacity-0 lg:group-hover:opacity-100 p-1 text-zinc-400 hover:text-red-500 transition-opacity cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -1917,17 +1934,17 @@ export function MasirSazApp() {
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 p-2.5 sm:p-3 space-y-1 overflow-y-auto">
+      <nav className="flex-1 p-4 space-y-1.5 overflow-y-auto">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const active = activeTab === item.id;
           return (
             <div
               key={item.id}
-              className={`w-full flex items-center gap-1 pr-1 pl-1.5 rounded-lg transition-colors min-h-[40px] sm:min-h-[42px] ${
+              className={`w-full flex items-center gap-1 pr-1 pl-1.5 rounded-lg transition-colors min-h-[42px] ${
                 active
-                  ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 font-medium'
-                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70'
+                  ? 'bg-amber-500 text-[#121214] font-semibold'
+                  : 'text-zinc-600 dark:text-[#a1a1aa] hover:bg-zinc-100 dark:hover:bg-white/[0.03] hover:dark:text-[#f4f4f5]'
               }`}
             >
               <button
@@ -1936,7 +1953,7 @@ export function MasirSazApp() {
                   setActiveTab(item.id);
                   setMobileMenuOpen(false);
                 }}
-                className="flex-1 min-w-0 flex items-center gap-2.5 sm:gap-3 px-2.5 py-2 sm:py-2.5 text-[13px] sm:text-sm cursor-pointer whitespace-nowrap text-right"
+                className="flex-1 min-w-0 flex items-center gap-3 px-2.5 py-2 text-[13.5px] cursor-pointer whitespace-nowrap text-right"
               >
                 <Icon className="w-4 h-4 shrink-0" />
                 <span className="truncate">{item.label}</span>
@@ -1948,21 +1965,21 @@ export function MasirSazApp() {
       </nav>
 
       {/* Bottom progress & theme */}
-      <div className="p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] border-t border-slate-200 dark:border-slate-800 space-y-2.5 shrink-0">
+      <div className="p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] border-t border-zinc-200 dark:border-[rgba(244,244,245,0.08)] space-y-2.5 shrink-0">
         <div className="space-y-1.5">
           <div className="flex items-center justify-between text-xs">
-            <span className="text-slate-500 dark:text-slate-400">پیشرفت نقشه راه</span>
-            <span className="font-mono font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+            <span className="text-zinc-500 dark:text-[#a1a1aa]">پیشرفت نقشه راه</span>
+            <span className="font-mono font-semibold tabular-nums text-amber-600 dark:text-amber-500">
               {stats.percent}%
             </span>
           </div>
-          <div className="h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+          <div className="h-1.5 rounded-full bg-zinc-200/80 dark:bg-white/[0.05] overflow-hidden">
             <div
-              className="h-full rounded-full bg-indigo-600 dark:bg-indigo-500 transition-all duration-300"
+              className="h-full rounded-full bg-amber-500 transition-all duration-300"
               style={{ width: `${stats.percent}%` }}
             />
           </div>
-          <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+          <div className="text-[11px] text-zinc-500 dark:text-[#a1a1aa] tabular-nums">
             {stats.done} از {stats.total} مرحله تکمیل شده
           </div>
         </div>
@@ -1975,7 +1992,7 @@ export function MasirSazApp() {
             setSiteGuideOpen(true);
             setMobileMenuOpen(false);
           }}
-          className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-indigo-200 dark:border-indigo-900/70 bg-indigo-50/70 dark:bg-indigo-950/30 text-xs font-medium text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100/70 dark:hover:bg-indigo-900/40 transition-colors cursor-pointer"
+          className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-md border border-amber-500/30 bg-amber-500/[0.08] dark:bg-amber-500/[0.06] text-xs font-medium text-amber-700 dark:text-amber-400 hover:bg-amber-500/15 transition-colors cursor-pointer"
         >
           <BookOpen className="w-3.5 h-3.5" />
           <span>راهنمای کامل سایت</span>
@@ -1984,7 +2001,7 @@ export function MasirSazApp() {
         <button
           type="button"
           onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
-          className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+          className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-md border border-zinc-200 dark:border-[rgba(244,244,245,0.08)] text-xs font-medium text-zinc-600 dark:text-[#a1a1aa] hover:bg-zinc-50 dark:hover:bg-white/[0.04] hover:dark:text-[#f4f4f5] transition-colors cursor-pointer"
         >
           {theme === 'dark' ? (
             <>
@@ -2003,9 +2020,9 @@ export function MasirSazApp() {
   );
 
   return (
-    <div className="min-h-[100dvh] flex bg-slate-50 dark:bg-[#0B0F17] text-slate-900 dark:text-slate-100 overflow-x-clip">
+    <div className="min-h-[100dvh] flex bg-zinc-50 dark:bg-[#121214] text-zinc-900 dark:text-[#f4f4f5] overflow-x-clip">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:block w-[260px] shrink-0 h-[100dvh] sticky top-0">
+      <aside className="hidden lg:block w-[280px] shrink-0 h-[100dvh] sticky top-0">
         {sidebarContent}
       </aside>
 
@@ -2013,11 +2030,11 @@ export function MasirSazApp() {
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div
-            className="fixed inset-0 bg-black/50 backdrop-blur-[2px]"
+            className="fixed inset-0 bg-black/60 backdrop-blur-[2px]"
             onClick={() => setMobileMenuOpen(false)}
             aria-hidden="true"
           />
-          <aside className="relative z-10 w-[268px] max-w-[84vw] h-[100dvh]">
+          <aside className="relative z-10 w-[280px] max-w-[84vw] h-[100dvh]">
             {sidebarContent}
           </aside>
         </div>
@@ -2026,31 +2043,31 @@ export function MasirSazApp() {
       {/* Main Content */}
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Clean single-row Top Bar */}
-        <header className="sticky top-0 z-30 safe-top bg-white/90 dark:bg-[#0B0F17]/90 backdrop-blur border-b border-slate-200 dark:border-slate-800">
-          <div className="h-12 sm:h-14 px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-4">
+        <header className="sticky top-0 z-30 safe-top bg-white/85 dark:bg-[#121214]/80 backdrop-blur-md border-b border-zinc-200 dark:border-[rgba(244,244,245,0.08)]">
+          <div className="h-14 sm:h-16 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-4">
           <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="باز کردن منو"
-              className="lg:hidden p-1.5 -mr-1 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+              className="lg:hidden p-1.5 -mr-1 rounded-lg text-zinc-600 dark:text-[#a1a1aa] hover:bg-zinc-100 dark:hover:bg-white/5 cursor-pointer shrink-0"
             >
               <Menu className="w-5 h-5" />
             </button>
             <div className="flex items-center gap-1.5 sm:gap-2 text-[13px] sm:text-sm min-w-0">
-              <span className="hidden sm:inline text-slate-400 whitespace-nowrap shrink-0">
+              <span className="hidden sm:inline text-zinc-400 dark:text-[#a1a1aa] whitespace-nowrap shrink-0">
                 پروژه‌ها
               </span>
-              <span className="hidden sm:inline text-slate-300 dark:text-slate-700" aria-hidden="true">
+              <span className="hidden sm:inline text-zinc-300 dark:text-zinc-700" aria-hidden="true">
                 /
               </span>
-              <span className="font-semibold text-slate-900 dark:text-slate-100 truncate max-w-[160px] sm:max-w-none">
+              <span className="font-semibold text-zinc-900 dark:text-[#f4f4f5] truncate max-w-[160px] sm:max-w-none">
                 {activeProject.name}
               </span>
-              <span className="hidden sm:inline text-slate-300 dark:text-slate-700" aria-hidden="true">
+              <span className="hidden sm:inline text-zinc-300 dark:text-zinc-700" aria-hidden="true">
                 /
               </span>
-              <span className="hidden sm:inline text-slate-500 dark:text-slate-400 whitespace-nowrap shrink-0">
+              <span className="hidden sm:inline text-zinc-500 dark:text-[#a1a1aa] whitespace-nowrap shrink-0">
                 {activeNavLabel}
               </span>
               <span className="hidden sm:inline-flex shrink-0">
@@ -2062,10 +2079,10 @@ export function MasirSazApp() {
                   title="ریپازیتوری فعال که هوش مصنوعی و همه ابزارها روی آن تنظیم هستند"
                   className={`hidden md:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border text-[11px] font-mono whitespace-nowrap shrink-0 ${
                     activeProject.repoId && repoSyncStatuses[activeProject.repoId]?.state === 'needs_pull'
-                      ? 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                      ? 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400'
                       : activeProject.repoId && repoSyncStatuses[activeProject.repoId]?.state === 'synced'
-                      ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                      : 'border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-300'
+                      ? 'border-[#10b981]/30 bg-[#10b981]/10 text-emerald-700 dark:text-[#10b981]'
+                      : 'border-zinc-200 dark:border-[rgba(244,244,245,0.08)] bg-zinc-100 dark:bg-[#18181b] text-zinc-600 dark:text-[#a1a1aa]'
                   }`}
                 >
                   <span
@@ -2073,8 +2090,8 @@ export function MasirSazApp() {
                       activeProject.repoId && repoSyncStatuses[activeProject.repoId]?.state === 'needs_pull'
                         ? 'bg-amber-500 animate-pulse'
                         : activeProject.repoId && repoSyncStatuses[activeProject.repoId]?.state === 'synced'
-                        ? 'bg-emerald-500'
-                        : 'bg-slate-400'
+                        ? 'bg-[#10b981]'
+                        : 'bg-zinc-500'
                     }`}
                   />
                   <span>
@@ -2085,16 +2102,16 @@ export function MasirSazApp() {
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
             <PWAInstallButton variant="header" />
 
             <button
               type="button"
               onClick={() => setSiteGuideOpen(true)}
               aria-label="راهنمای کامل سایت"
-              className="inline-flex items-center gap-1.5 px-2 sm:px-3 py-1.5 sm:py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-[11px] sm:text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-md border border-zinc-200 dark:border-[rgba(244,244,245,0.08)] bg-transparent hover:bg-zinc-50 dark:hover:bg-white/[0.05] text-zinc-700 dark:text-[#f4f4f5] text-[11px] sm:text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
-              <BookOpen className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+              <BookOpen className="w-3.5 h-3.5 text-amber-600 dark:text-amber-500" />
               <span className="hidden md:inline">راهنمای سایت</span>
             </button>
 
@@ -2102,7 +2119,7 @@ export function MasirSazApp() {
               type="button"
               onClick={handleQuickPull}
               disabled={quickPulling}
-              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-lg bg-slate-900 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white text-white dark:text-slate-900 text-[11px] sm:text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 sm:px-4 py-1.5 sm:py-2 rounded-md bg-amber-500 hover:bg-amber-400 text-[#121214] text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               {quickPulling ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -2124,26 +2141,26 @@ export function MasirSazApp() {
 
         {/* Viewport */}
         <main
-          className={`flex-1 w-full max-w-6xl mx-auto px-3 sm:px-6 lg:px-8 ${
+          className={`flex-1 w-full max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 ${
             activeTab === 'chat'
-              ? 'pt-2 sm:pt-7 pb-[64px] sm:pb-20 lg:pb-6'
-              : 'pt-3.5 sm:pt-7 pb-20 lg:pb-8 space-y-4 sm:space-y-6'
+              ? 'pt-2 sm:pt-8 pb-[64px] sm:pb-20 lg:pb-6'
+              : 'pt-4 sm:pt-8 pb-20 lg:pb-10 space-y-5 sm:space-y-6'
           }`}
         >
           {/* Post-pull auto-sync report banner */}
           {showSyncReport && activeProject.lastSyncReport && (
-            <section className="rounded-xl border border-indigo-500/40 bg-indigo-50/70 dark:bg-indigo-950/25 p-4 space-y-3">
+            <section className="rounded-xl border border-amber-500/30 bg-amber-50/60 dark:bg-[#18181b] p-4 space-y-3">
               <div className="flex items-start justify-between gap-3">
                 <div className="space-y-1">
-                  <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                  <h2 className="text-sm font-semibold text-zinc-900 dark:text-[#f4f4f5]">
                     گزارش بررسی خودکار بعد از Pull
                     {activeProject.lastSyncReport.commitHash && (
-                      <span dir="ltr" className="mr-2 font-mono text-xs text-indigo-600 dark:text-indigo-400">
+                      <span dir="ltr" className="mr-2 font-mono text-xs text-amber-600 dark:text-amber-500">
                         ({activeProject.lastSyncReport.commitHash})
                       </span>
                     )}
                   </h2>
-                  <p className="text-xs text-slate-700 dark:text-slate-300 leading-6">
+                  <p className="text-xs text-zinc-700 dark:text-zinc-300 leading-6">
                     {activeProject.lastSyncReport.summary}
                   </p>
                 </div>
@@ -2151,23 +2168,23 @@ export function MasirSazApp() {
                   type="button"
                   onClick={() => setShowSyncReport(false)}
                   aria-label="بستن گزارش"
-                  className="p-1.5 rounded-lg text-slate-500 hover:bg-white/60 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+                  className="p-1.5 rounded-lg text-zinc-500 dark:text-[#a1a1aa] hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer shrink-0"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-700 dark:text-slate-300 tabular-nums">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-700 dark:text-[#a1a1aa] tabular-nums">
                 <span>{activeProject.lastSyncReport.completedStageIds.length} مرحله تیک خورد</span>
                 <span aria-hidden="true">·</span>
                 <span>{activeProject.lastSyncReport.completedIdeaIds.length} ایده تیک خورد</span>
                 <span aria-hidden="true">·</span>
-                <span className="text-emerald-700 dark:text-emerald-400 font-medium">
+                <span className="text-emerald-700 dark:text-[#10b981] font-medium">
                   {activeProject.lastSyncReport.resolvedIssueIds.length} ایراد «حله» شد
                 </span>
                 {(activeProject.lastSyncReport.completedMonetizationStepIds?.length || 0) > 0 && (
                   <>
                     <span aria-hidden="true">·</span>
-                    <span className="text-emerald-700 dark:text-emerald-400 font-medium">
+                    <span className="text-emerald-700 dark:text-[#10b981] font-medium">
                       {activeProject.lastSyncReport.completedMonetizationStepIds?.length} گام درآمدزایی تیک خورد
                     </span>
                   </>
@@ -2182,7 +2199,7 @@ export function MasirSazApp() {
                 )}
               </div>
               {activeProject.lastSyncReport.flaggedNotes.length > 0 && (
-                <ul className="space-y-1 pt-2 border-t border-indigo-200/70 dark:border-indigo-900 text-xs text-slate-700 dark:text-slate-300 leading-6">
+                <ul className="space-y-1 pt-2 border-t border-amber-500/20 dark:border-[rgba(244,244,245,0.08)] text-xs text-zinc-700 dark:text-zinc-300 leading-6">
                   {activeProject.lastSyncReport.flaggedNotes.map((f, idx) => (
                     <li key={idx}>
                       <span className="font-medium text-amber-700 dark:text-amber-400">
@@ -2457,6 +2474,7 @@ export function MasirSazApp() {
                 pendingAutoClone?.projectId === activeProject.id ? pendingAutoClone.url : null
               }
               onAutoCloneConsumed={() => setPendingAutoClone(null)}
+              onOpenSettings={() => setActiveTab('settings')}
             />
           )}
 
@@ -2547,7 +2565,7 @@ export function MasirSazApp() {
       {/* Mobile Bottom Navigation Bar */}
       <nav
         aria-label="ناوبری سریع موبایل"
-        className="lg:hidden fixed inset-x-0 bottom-0 z-30 safe-bottom bg-white/95 dark:bg-[#0B0F17]/95 backdrop-blur border-t border-slate-200 dark:border-slate-800"
+        className="lg:hidden fixed inset-x-0 bottom-0 z-30 safe-bottom bg-white/95 dark:bg-[#121214]/95 backdrop-blur-md border-t border-zinc-200 dark:border-[rgba(244,244,245,0.08)]"
       >
         <div className="grid grid-cols-5 h-14">
           {(
@@ -2567,8 +2585,8 @@ export function MasirSazApp() {
                 onClick={() => setActiveTab(tab.id)}
                 className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-colors cursor-pointer ${
                   isActive
-                    ? 'text-indigo-600 dark:text-indigo-400'
-                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                    ? 'text-amber-600 dark:text-amber-500'
+                    : 'text-zinc-500 dark:text-[#a1a1aa] hover:text-zinc-900 dark:hover:text-[#f4f4f5]'
                 }`}
               >
                 <Icon className="w-[18px] h-[18px]" />
@@ -2584,8 +2602,8 @@ export function MasirSazApp() {
               activeTab === 'design' ||
               activeTab === 'ideas' ||
               activeTab === 'settings'
-                ? 'text-indigo-600 dark:text-indigo-400'
-                : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                ? 'text-amber-600 dark:text-amber-500'
+                : 'text-zinc-500 dark:text-[#a1a1aa] hover:text-zinc-900 dark:hover:text-[#f4f4f5]'
             }`}
           >
             <Menu className="w-[18px] h-[18px]" />
@@ -2597,10 +2615,10 @@ export function MasirSazApp() {
       {/* Crisp ephemeral toast */}
       {toast && (
         <div
-          className={`fixed bottom-[70px] lg:bottom-5 left-1/2 -translate-x-1/2 z-[60] px-3.5 py-2 rounded-lg text-[11.5px] sm:text-xs font-medium shadow-lg border transition-opacity max-w-[calc(100vw-2rem)] text-center ${
+          className={`fixed bottom-[70px] lg:bottom-5 left-1/2 -translate-x-1/2 z-[60] px-4 py-2 rounded-lg text-[11.5px] sm:text-xs font-medium shadow-lg border transition-opacity max-w-[calc(100vw-2rem)] text-center ${
             toast.tone === 'err'
               ? 'bg-red-600 text-white border-red-500'
-              : 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 border-slate-800 dark:border-slate-200'
+              : 'bg-zinc-900 dark:bg-[#18181b] text-white dark:text-[#f4f4f5] border-zinc-800 dark:border-amber-500/30'
           }`}
         >
           {toast.text}

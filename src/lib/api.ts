@@ -63,17 +63,24 @@ function buildAIHeaders(settings: AISettings): Record<string, string> {
   return headers;
 }
 
-function buildRepoHeaders(settings: AISettings): Record<string, string> {
+function buildRepoHeaders(settings: AISettings): {
+  headers: Record<string, string>;
+  skippedInvalidToken: boolean;
+} {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
   };
-  const ghErr = validateHeaderSafeToken(settings.githubToken, 'توکن گیت‌هاب');
-  if (ghErr) throw new Error(ghErr);
   const cleanedGh = sanitizeApiKey(settings.githubToken);
-  if (cleanedGh) {
-    headers['x-github-token'] = cleanedGh;
+  if (!cleanedGh) {
+    return { headers, skippedInvalidToken: false };
   }
-  return headers;
+  const ghErr = validateHeaderSafeToken(cleanedGh, 'توکن گیت‌هاب');
+  if (ghErr) {
+    // Do not block public repository clone/pull when a corrupted token is stored locally
+    return { headers, skippedInvalidToken: true };
+  }
+  headers['x-github-token'] = cleanedGh;
+  return { headers, skippedInvalidToken: false };
 }
 
 function buildAIConfigBody(settings: AISettings) {
@@ -84,9 +91,49 @@ function buildAIConfigBody(settings: AISettings) {
   };
 }
 
+function formatClientNetworkError(err: unknown): Error {
+  if (err instanceof DOMException && err.name === 'AbortError') {
+    return new Error('زمان ارتباط با سرور به پایان رسید. اتصال اینترنت گوشی را بررسی کنید و دوباره تلاش کنید.');
+  }
+  const msg = err instanceof Error ? err.message : String(err || '');
+  const lower = msg.toLowerCase();
+  if (
+    lower.includes('failed to fetch') ||
+    lower.includes('load failed') ||
+    lower.includes('networkerror') ||
+    lower.includes('network request failed')
+  ) {
+    return new Error(
+      'ارتباط مرورگر با سرور قطع شد. اگر صفحه از قبل باز بوده یا اینترنت/VPN ناپایدار است، صفحه را رفرش کنید و دوباره امتحان کنید.'
+    );
+  }
+  return err instanceof Error ? err : new Error('خطای غیرمنتظره در ارتباط با سرور.');
+}
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } catch (err) {
+    throw formatClientNetworkError(err);
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
 async function parseResponse<T>(res: Response): Promise<T> {
   const data = (await res.json().catch(() => ({}))) as T & { error?: string };
   if (!res.ok) {
+    if (!data.error && (res.status === 502 || res.status === 503 || res.status === 504)) {
+      throw new Error(
+        `سرور موقتاً پاسخ نداد (${res.status}). چند ثانیه صبر کنید و دوباره امتحان کنید.`
+      );
+    }
     throw new Error(data.error || `خطای سرور (${res.status})`);
   }
   return data;
@@ -105,25 +152,49 @@ export async function fetchClonedRepos(): Promise<{ repos: RepoSummary[] }> {
 export async function cloneRepoApi(
   url: string,
   settings: AISettings
-): Promise<{ repo: RepoSummary; action: 'cloned' | 'pulled' }> {
+): Promise<{ repo: RepoSummary; action: 'cloned' | 'pulled'; tokenIgnored?: boolean }> {
   const normalizedUrl = normalizeGitHubRepoUrl(url);
-  const res = await fetch('/api/repos/clone', {
-    method: 'POST',
-    headers: buildRepoHeaders(settings),
-    body: JSON.stringify({ url: normalizedUrl }),
-  });
-  return parseResponse(res);
+  const { headers, skippedInvalidToken } = buildRepoHeaders(settings);
+  const res = await fetchWithTimeout(
+    '/api/repos/clone',
+    {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ url: normalizedUrl }),
+      cache: 'no-store',
+    },
+    90_000
+  );
+  const data = await parseResponse<{
+    repo: RepoSummary;
+    action: 'cloned' | 'pulled';
+    tokenIgnored?: boolean;
+  }>(res);
+  return {
+    ...data,
+    tokenIgnored: Boolean(data.tokenIgnored || skippedInvalidToken),
+  };
 }
 
 export async function pullRepoApi(
   repoId: string,
   settings: AISettings
-): Promise<{ repo: RepoSummary }> {
-  const res = await fetch(`/api/repos/${encodeURIComponent(repoId)}/pull`, {
-    method: 'POST',
-    headers: buildRepoHeaders(settings),
-  });
-  return parseResponse(res);
+): Promise<{ repo: RepoSummary; tokenIgnored?: boolean }> {
+  const { headers, skippedInvalidToken } = buildRepoHeaders(settings);
+  const res = await fetchWithTimeout(
+    `/api/repos/${encodeURIComponent(repoId)}/pull`,
+    {
+      method: 'POST',
+      headers,
+      cache: 'no-store',
+    },
+    60_000
+  );
+  const data = await parseResponse<{ repo: RepoSummary; tokenIgnored?: boolean }>(res);
+  return {
+    ...data,
+    tokenIgnored: Boolean(data.tokenIgnored || skippedInvalidToken),
+  };
 }
 
 export async function fetchRepoTreeApi(repoId: string): Promise<{

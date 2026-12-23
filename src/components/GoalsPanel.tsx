@@ -36,7 +36,7 @@ const PRIORITY_META: Record<PriorityLevel, { label: string; badgeClass: string }
   },
   medium: {
     label: 'متوسط',
-    badgeClass: 'bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 border-indigo-500/25',
+    badgeClass: 'bg-amber-500/12 text-amber-700 dark:text-amber-400 border-amber-500/25',
   },
   low: {
     label: 'کم',
@@ -127,18 +127,18 @@ export function GoalsPanel({
 
   return (
     <section
-      className={`rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F141F] ${
+      className={`rounded-xl border border-slate-200 dark:border-[rgba(244,244,245,0.08)] bg-white dark:bg-[#18181b] ${
         compact ? 'p-3.5 sm:p-4 space-y-3' : 'p-4 sm:p-5 space-y-4'
       }`}
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div className="space-y-0.5 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <Target className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+            <Target className="w-4 h-4 text-amber-600 dark:text-amber-500 shrink-0" />
             <h2 className="text-[13.5px] sm:text-sm font-bold text-slate-900 dark:text-slate-100">
               اهداف اصلی پروژه
             </h2>
-            <span className="px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 text-[10.5px] font-semibold tabular-nums">
+            <span className="px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-400 text-[10.5px] font-semibold tabular-nums">
               {doneCount} / {goals.length}
             </span>
             {!hasRepo && (
@@ -159,7 +159,7 @@ export function GoalsPanel({
             <button
               type="button"
               onClick={() => setShowAddForm((v) => !v)}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-[11px] font-medium text-slate-700 dark:text-slate-200 cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.1)] hover:bg-slate-50 dark:hover:bg-white/[0.06] text-[11px] font-medium text-slate-700 dark:text-slate-200 cursor-pointer whitespace-nowrap"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>هدف جدید</span>
@@ -170,7 +170,7 @@ export function GoalsPanel({
               type="button"
               disabled={generating}
               onClick={() => onGenerateFromGoals(hasRoadmap ? 'update' : 'create')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-[11px] font-medium cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-[#121214] font-semibold text-[11px] font-medium cursor-pointer whitespace-nowrap"
             >
               {generating ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -195,20 +195,20 @@ export function GoalsPanel({
       {showAddForm && (
         <form
           onSubmit={handleAdd}
-          className="space-y-2 pb-3 border-b border-slate-200/80 dark:border-slate-800/80"
+          className="space-y-2 pb-3 border-b border-slate-200/80 dark:border-[rgba(244,244,245,0.08)]"
         >
           <div className="flex flex-col sm:flex-row gap-2">
             <input
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
               placeholder="مثلاً: راه‌اندازی فروشگاه آنلاین کامل با سبد خرید و درگاه پرداخت..."
-              className="flex-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-xs sm:text-[13px] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="flex-1 rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.1)] bg-slate-50 dark:bg-[#121214] px-3 py-2 text-xs sm:text-[13px] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500"
             />
             <select
               value={newPriority}
               onChange={(e) => setNewPriority(e.target.value as PriorityLevel)}
               aria-label="اولویت هدف"
-              className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-2.5 py-2 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.1)] bg-slate-50 dark:bg-[#121214] px-2.5 py-2 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-500"
             >
               <option value="critical">بحرانی</option>
               <option value="high">اولویت بالا</option>
@@ -228,14 +228,14 @@ export function GoalsPanel({
             value={newDesc}
             onChange={(e) => setNewDesc(e.target.value)}
             placeholder="توضیح یا معیار موفقیت این هدف (اختیاری — مثلاً کاربر بتواند ثبت‌نام کند و سفارش ثبت شود)..."
-            className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-1.5 text-[11.5px] sm:text-xs text-slate-800 dark:text-slate-200 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="w-full rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.1)] bg-slate-50 dark:bg-[#121214] px-3 py-1.5 text-[11.5px] sm:text-xs text-slate-800 dark:text-slate-200 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500"
           />
         </form>
       )}
 
       {/* Goals list */}
       {goals.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-slate-300 dark:border-slate-700 py-4 px-3 text-center text-xs text-slate-500 dark:text-slate-400 leading-6">
+        <div className="rounded-lg border border-dashed border-slate-300 dark:border-[rgba(244,244,245,0.1)] py-4 px-3 text-center text-xs text-slate-500 dark:text-slate-400 leading-6">
           هنوز هدفی ثبت نشده است. هدف اصلی وب‌سایتت را بنویس تا نقشه راه و پرامپت‌های ساخت پروژه دقیقاً بر اساس آن ساخته شوند.
         </div>
       ) : (
@@ -248,20 +248,20 @@ export function GoalsPanel({
               return (
                 <div
                   key={goal.id}
-                  className="rounded-lg border border-indigo-500/50 bg-indigo-50/40 dark:bg-indigo-950/20 p-3 space-y-2"
+                  className="rounded-lg border border-amber-500/50 bg-amber-50/40 dark:bg-amber-500/[0.05] p-3 space-y-2"
                 >
                   <div className="flex flex-col sm:flex-row gap-2">
                     <input
                       value={editTitle}
                       onChange={(e) => setEditTitle(e.target.value)}
                       aria-label="ویرایش عنوان هدف"
-                      className="flex-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs sm:text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="flex-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-[#121214] px-3 py-1.5 text-xs sm:text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-amber-500"
                     />
                     <select
                       value={editPriority}
                       onChange={(e) => setEditPriority(e.target.value as PriorityLevel)}
                       aria-label="ویرایش اولویت هدف"
-                      className="rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-[#121214] px-2.5 py-1.5 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-500"
                     >
                       <option value="critical">بحرانی</option>
                       <option value="high">بالا</option>
@@ -273,13 +273,13 @@ export function GoalsPanel({
                     value={editDesc}
                     onChange={(e) => setEditDesc(e.target.value)}
                     placeholder="توضیح یا معیار موفقیت..."
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-[#121214] px-3 py-1.5 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-500"
                   />
                   <div className="flex items-center justify-end gap-1.5">
                     <button
                       type="button"
                       onClick={cancelEdit}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-white/[0.06] cursor-pointer"
                     >
                       <X className="w-3.5 h-3.5" />
                       <span>انصراف</span>
@@ -288,7 +288,7 @@ export function GoalsPanel({
                       type="button"
                       disabled={!editTitle.trim()}
                       onClick={() => saveEdit(goal.id)}
-                      className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-45 text-white text-xs font-medium cursor-pointer"
+                      className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-45 text-[#121214] font-semibold text-xs font-medium cursor-pointer"
                     >
                       <Check className="w-3.5 h-3.5" />
                       <span>ذخیره هدف</span>
@@ -304,7 +304,7 @@ export function GoalsPanel({
                 className={`flex items-start gap-2.5 rounded-lg border px-3 py-2.5 transition-colors ${
                   goal.done
                     ? 'border-emerald-500/30 bg-emerald-50/35 dark:bg-emerald-950/10'
-                    : 'border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40'
+                    : 'border-slate-200/80 dark:border-[rgba(244,244,245,0.08)] bg-slate-50/50 dark:bg-[#121214]/40'
                 }`}
               >
                 <button
@@ -314,7 +314,7 @@ export function GoalsPanel({
                   className={`mt-0.5 w-5 h-5 rounded flex items-center justify-center border transition-colors cursor-pointer shrink-0 ${
                     goal.done
                       ? 'bg-emerald-600 border-emerald-600 text-white'
-                      : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 hover:border-indigo-500 text-transparent'
+                      : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-[#121214] hover:border-amber-500 text-transparent'
                   }`}
                 >
                   <Check className="w-3.5 h-3.5" />
@@ -353,7 +353,7 @@ export function GoalsPanel({
                     onClick={() => startEdit(goal)}
                     aria-label={`ویرایش ${goal.title}`}
                     title="ویرایش هدف"
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/30 cursor-pointer"
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-500/10 cursor-pointer"
                   >
                     <Pencil className="w-3.5 h-3.5" />
                   </button>

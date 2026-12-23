@@ -27,7 +27,7 @@ interface FinalAuditCardProps {
 const PRIORITY_LABEL: Record<PriorityLevel, { label: string; cls: string }> = {
   critical: { label: 'بحرانی', cls: 'text-red-600 dark:text-red-400' },
   high: { label: 'مهم', cls: 'text-amber-700 dark:text-amber-400' },
-  medium: { label: 'متوسط', cls: 'text-indigo-600 dark:text-indigo-400' },
+  medium: { label: 'متوسط', cls: 'text-amber-600 dark:text-amber-500' },
   low: { label: 'بعداً', cls: 'text-slate-500 dark:text-slate-400' },
 };
 
@@ -77,10 +77,10 @@ export function FinalAuditCard({
 
   return (
     <section
-      className={`rounded-xl border p-6 space-y-6 bg-white dark:bg-[#0F141F] ${verdictBorder}`}
+      className={`rounded-xl border p-6 space-y-6 bg-white dark:bg-[#18181b] ${verdictBorder}`}
     >
       {/* Header + Overall Stars */}
-      <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 pb-5 border-b border-slate-200 dark:border-slate-800">
+      <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 pb-5 border-b border-slate-200 dark:border-[rgba(244,244,245,0.08)]">
         <div className="space-y-1.5 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <Award className={`w-5 h-5 shrink-0 ${verdictColor}`} />
@@ -146,7 +146,7 @@ export function FinalAuditCard({
             {audit.scores.map((dim) => (
               <div
                 key={dim.id}
-                className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/60 p-3.5 space-y-2"
+                className="rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.08)] bg-white/80 dark:bg-white/[0.03] p-3.5 space-y-2"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
@@ -170,7 +170,7 @@ export function FinalAuditCard({
 
       {/* Monetization & Business Readiness */}
       {audit.monetizationNotes && (
-        <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/70 p-4 space-y-1.5">
+        <div className="rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.08)] bg-slate-50/80 dark:bg-white/[0.03] p-4 space-y-1.5">
           <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
             <TrendingUp className="w-4 h-4 shrink-0" />
             <span>ارزیابی درآمدزایی و مدل کسب‌وکار</span>
@@ -183,7 +183,7 @@ export function FinalAuditCard({
 
       {/* Missing Items */}
       {audit.missingItems && audit.missingItems.length > 0 && (
-        <div className="space-y-3 pt-2 border-t border-slate-200/80 dark:border-slate-800">
+        <div className="space-y-3 pt-2 border-t border-slate-200/80 dark:border-[rgba(244,244,245,0.08)]">
           <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100">
             چیزهایی که هنوز کم داری ({audit.missingItems.length} مورد)
           </h3>
@@ -193,7 +193,7 @@ export function FinalAuditCard({
               return (
                 <div
                   key={idx}
-                  className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/50 p-3.5 space-y-1"
+                  className="rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.08)] bg-white/80 dark:bg-white/[0.03] p-3.5 space-y-1"
                 >
                   <div className="flex items-center gap-x-2 text-[11px]">
                     <span className={`font-semibold ${p.cls}`}>{p.label}</span>
@@ -217,7 +217,7 @@ export function FinalAuditCard({
 
       {/* Weaknesses across every angle */}
       {audit.weaknesses && audit.weaknesses.length > 0 && (
-        <div className="space-y-3 pt-2 border-t border-slate-200/80 dark:border-slate-800">
+        <div className="space-y-3 pt-2 border-t border-slate-200/80 dark:border-[rgba(244,244,245,0.08)]">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-700 dark:text-amber-400">
             <AlertTriangle className="w-4 h-4 shrink-0" />
             <span>ضعف‌های پروژه از هر لحاظ ({audit.weaknesses.length} مورد)</span>
@@ -226,7 +226,7 @@ export function FinalAuditCard({
             {audit.weaknesses.map((w, idx) => (
               <div
                 key={idx}
-                className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/50 p-3.5 space-y-1.5 text-xs leading-6"
+                className="rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.08)] bg-white/80 dark:bg-white/[0.03] p-3.5 space-y-1.5 text-xs leading-6"
               >
                 <div className="font-semibold text-slate-900 dark:text-slate-100">
                   {w.area}: <span className="font-medium text-slate-700 dark:text-slate-200">{w.problem}</span>
@@ -251,8 +251,8 @@ export function FinalAuditCard({
 
       {/* Suggested New Ideas with 1-click promote */}
       {audit.suggestedIdeas && audit.suggestedIdeas.length > 0 && (
-        <div className="space-y-3 pt-2 border-t border-slate-200/80 dark:border-slate-800">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400">
+        <div className="space-y-3 pt-2 border-t border-slate-200/80 dark:border-[rgba(244,244,245,0.08)]">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-600 dark:text-amber-500">
             <Lightbulb className="w-4 h-4 shrink-0" />
             <span>ایده‌های جدید پیشنهادی برای بهتر و پردرآمدتر شدن سایت</span>
           </div>
@@ -263,7 +263,7 @@ export function FinalAuditCard({
               return (
                 <div
                   key={idx}
-                  className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/50 p-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3"
+                  className="rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.08)] bg-white/80 dark:bg-white/[0.03] p-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3"
                 >
                   <div className="space-y-1 min-w-0">
                     <div className="flex items-center gap-x-2 text-[11px]">
@@ -292,7 +292,7 @@ export function FinalAuditCard({
                     className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium shrink-0 whitespace-nowrap transition-colors ${
                       alreadyAdded
                         ? 'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 cursor-default'
-                        : 'bg-indigo-600 hover:bg-indigo-500 text-white cursor-pointer'
+                        : 'bg-amber-500 hover:bg-amber-400 text-[#121214] font-semibold cursor-pointer'
                     }`}
                   >
                     {alreadyAdded ? (

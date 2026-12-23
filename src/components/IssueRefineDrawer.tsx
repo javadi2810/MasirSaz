@@ -150,8 +150,8 @@ export function IssueRefineDrawer({
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-[2px]">
       <div className="absolute inset-0" onClick={onClose} aria-hidden="true" />
-      <aside className="relative z-10 w-full max-w-2xl h-full bg-white dark:bg-[#0F141F] border-r border-slate-200 dark:border-slate-800 flex flex-col">
-        <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-slate-200 dark:border-slate-800 shrink-0">
+      <aside className="relative z-10 w-full max-w-2xl h-full bg-white dark:bg-[#18181b] border-r border-slate-200 dark:border-[rgba(244,244,245,0.08)] flex flex-col">
+        <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-slate-200 dark:border-[rgba(244,244,245,0.08)] shrink-0">
           <div className="min-w-0">
             <div className="text-xs text-slate-500 dark:text-slate-400">
               گفتگو درباره ایراد · {issue.category} · اهمیت {SEVERITY_LABELS[issue.severity]}
@@ -164,14 +164,14 @@ export function IssueRefineDrawer({
             type="button"
             onClick={onClose}
             aria-label="بستن"
-            className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 cursor-pointer shrink-0"
+            className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-white/[0.06] hover:text-slate-900 dark:hover:text-slate-100 cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         <div className="flex-1 overflow-y-auto px-5 py-5 space-y-5">
-          <div className="pb-4 border-b border-slate-200 dark:border-slate-800 space-y-2">
+          <div className="pb-4 border-b border-slate-200 dark:border-[rgba(244,244,245,0.08)] space-y-2">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
                 خلاصه ایراد و پرامپت فعلی
@@ -194,7 +194,7 @@ export function IssueRefineDrawer({
                     key={q}
                     type="button"
                     onClick={() => handleSend(q)}
-                    className="px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-indigo-500/60 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors cursor-pointer"
+                    className="px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.1)] text-slate-700 dark:text-slate-300 hover:border-amber-500/60 hover:text-amber-600 dark:hover:text-amber-400 transition-colors cursor-pointer"
                   >
                     {q}
                   </button>
@@ -211,8 +211,8 @@ export function IssueRefineDrawer({
               <div
                 className={`max-w-[92%] rounded-xl px-4 py-3 ${
                   msg.role === 'user'
-                    ? 'bg-indigo-600 text-white'
-                    : 'bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-100'
+                    ? 'bg-amber-500 text-[#121214] font-semibold'
+                    : 'bg-slate-50 dark:bg-[#121214] border border-slate-200 dark:border-[rgba(244,244,245,0.08)] text-slate-800 dark:text-slate-100'
                 }`}
               >
                 {msg.role === 'user' ? (
@@ -225,7 +225,7 @@ export function IssueRefineDrawer({
                 )}
                 {msg.referencedFiles && msg.referencedFiles.length > 0 && (
                   <div
-                    className="mt-2 pt-2 border-t border-slate-200/70 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400 font-mono"
+                    className="mt-2 pt-2 border-t border-slate-200/70 dark:border-[rgba(244,244,245,0.08)] text-[11px] text-slate-500 dark:text-slate-400 font-mono"
                     dir="ltr"
                   >
                     Ref: {msg.referencedFiles.slice(0, 4).join(', ')}
@@ -237,7 +237,7 @@ export function IssueRefineDrawer({
 
           {loading && (
             <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-              <Loader2 className="w-4 h-4 animate-spin text-indigo-500" />
+              <Loader2 className="w-4 h-4 animate-spin text-amber-500" />
               <span>در حال بررسی فایل‌های مرتبط و آماده‌سازی پاسخ...</span>
             </div>
           )}
@@ -285,7 +285,7 @@ export function IssueRefineDrawer({
                 {pendingUpdate.commitMessage && (
                   <div>
                     <span className="text-slate-500 dark:text-slate-400">کامیت: </span>
-                    <code dir="ltr" className="font-mono text-indigo-700 dark:text-indigo-300">
+                    <code dir="ltr" className="font-mono text-amber-700 dark:text-amber-400">
                       {pendingUpdate.commitMessage}
                     </code>
                   </div>
@@ -312,7 +312,7 @@ export function IssueRefineDrawer({
             e.preventDefault();
             void handleSend();
           }}
-          className="px-5 py-4 border-t border-slate-200 dark:border-slate-800 shrink-0"
+          className="px-5 py-4 border-t border-slate-200 dark:border-[rgba(244,244,245,0.08)] shrink-0"
         >
           <AttachmentPreviewStrip
             attachments={attachments}
@@ -337,12 +337,12 @@ export function IssueRefineDrawer({
               }}
               rows={2}
               placeholder="درباره این مشکل بپرس یا اسکرین‌شات/لاگ بفرست..."
-              className="flex-1 resize-none rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="flex-1 resize-none rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.1)] bg-slate-50 dark:bg-[#121214] px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500"
             />
             <button
               type="submit"
               disabled={loading || (!input.trim() && attachments.length === 0)}
-              className="h-[46px] px-4 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-45 text-white inline-flex items-center gap-1.5 text-sm font-medium cursor-pointer whitespace-nowrap shrink-0"
+              className="h-[46px] px-4 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-45 text-[#121214] font-semibold inline-flex items-center gap-1.5 text-sm font-medium cursor-pointer whitespace-nowrap shrink-0"
             >
               <Send className="w-4 h-4" />
               <span>ارسال</span>

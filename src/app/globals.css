@@ -6,16 +6,47 @@
   --font-mono: var(--font-jetbrains-mono), "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
+:root {
+  --bg: #fafafa;
+  --surface: #ffffff;
+  --surface-border: rgba(24, 24, 27, 0.1);
+  --ink: #18181b;
+  --muted: #71717a;
+  --accent: #f59e0b;
+  --success: #10b981;
+}
+
+.dark {
+  --bg: #121214;
+  --surface: #18181b;
+  --surface-border: rgba(244, 244, 245, 0.08);
+  --ink: #f4f4f5;
+  --muted: #a1a1aa;
+  --accent: #f59e0b;
+  --success: #10b981;
+}
+
 @layer base {
   html {
     font-family: var(--font-sans);
     scroll-behavior: smooth;
     -webkit-text-size-adjust: 100%;
+    background-color: var(--bg);
+    color: var(--ink);
   }
 
   body {
     overflow-x: hidden;
     -webkit-tap-highlight-color: transparent;
+    background-color: var(--bg);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  ::selection {
+    background-color: var(--accent);
+    color: #121214;
   }
 
   button,

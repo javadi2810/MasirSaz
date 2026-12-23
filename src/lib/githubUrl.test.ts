@@ -47,7 +47,41 @@ test('parseGitHubRepoUrl accepts standard and messy mobile GitHub URLs', () => {
     'https://github.com/owner/repo.git'
   );
   assert.equal(
+    normalizeGitHubRepoUrl('ssh://git@github.com/owner/repo.git'),
+    'https://github.com/owner/repo.git'
+  );
+  assert.equal(
+    normalizeGitHubRepoUrl('git://github.com/owner/repo.git'),
+    'https://github.com/owner/repo.git'
+  );
+  assert.equal(
     normalizeGitHubRepoUrl('javadi2810/MasirSaz'),
+    'https://github.com/javadi2810/MasirSaz.git'
+  );
+
+  // Mobile share sheet text, trailing punctuation, markdown links, smart quotes, NBSP, fullwidth chars, api.github.com
+  assert.equal(
+    normalizeGitHubRepoUrl('Check out this repo: https://github.com/javadi2810/MasirSaz.'),
+    'https://github.com/javadi2810/MasirSaz.git'
+  );
+  assert.equal(
+    normalizeGitHubRepoUrl('«https://github.com/javadi2810/MasirSaz،»'),
+    'https://github.com/javadi2810/MasirSaz.git'
+  );
+  assert.equal(
+    normalizeGitHubRepoUrl('[MasirSaz](https://github.com/javadi2810/MasirSaz)'),
+    'https://github.com/javadi2810/MasirSaz.git'
+  );
+  assert.equal(
+    normalizeGitHubRepoUrl('\u00A0https://github.com/javadi2810/MasirSaz)\u200f'),
+    'https://github.com/javadi2810/MasirSaz.git'
+  );
+  assert.equal(
+    normalizeGitHubRepoUrl('https：//github.com／javadi2810／MasirSaz'),
+    'https://github.com/javadi2810/MasirSaz.git'
+  );
+  assert.equal(
+    normalizeGitHubRepoUrl('https://api.github.com/repos/javadi2810/MasirSaz'),
     'https://github.com/javadi2810/MasirSaz.git'
   );
 });
@@ -58,5 +92,6 @@ test('parseGitHubRepoUrl rejects non-GitHub hosts and traversal segments', () =>
   assert.equal(parseGitHubRepoUrl('https://github.com/../repo'), null);
   assert.equal(parseGitHubRepoUrl('https://github.com/owner/..'), null);
   assert.equal(parseGitHubRepoUrl('https://github.com/onlyowner'), null);
+  assert.equal(parseGitHubRepoUrl('https://api.github.com/users/javadi2810'), null);
   assert.equal(parseGitHubRepoUrl(''), null);
 });

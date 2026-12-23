@@ -52,7 +52,7 @@ export function AttachmentButton({
         onClick={() => inputRef.current?.click()}
         title="پیوست تصویر، PDF یا فایل متنی/کد (یا Paste با Ctrl+V)"
         aria-label="پیوست تصویر یا فایل"
-        className={`h-[44px] w-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-45 text-slate-600 dark:text-slate-300 inline-flex items-center justify-center transition-colors cursor-pointer shrink-0 ${className}`}
+        className={`h-[44px] w-[44px] rounded-xl border border-slate-200 dark:border-[rgba(244,244,245,0.1)] bg-slate-50 dark:bg-[#121214] hover:bg-slate-100 dark:hover:bg-white/[0.06] disabled:opacity-45 text-slate-600 dark:text-slate-300 inline-flex items-center justify-center transition-colors cursor-pointer shrink-0 ${className}`}
       >
         <Paperclip className="w-4 h-4" />
       </button>
@@ -76,20 +76,20 @@ export function AttachmentPreviewStrip({
       {attachments.map((att) => (
         <div
           key={att.id}
-          className="group relative flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 pr-2 pl-1.5 py-1.5 max-w-[220px]"
+          className="group relative flex items-center gap-2 rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.1)] bg-slate-50 dark:bg-[#121214] pr-2 pl-1.5 py-1.5 max-w-[220px]"
         >
           {att.kind === 'image' && att.data ? (
             <img
               src={`data:${att.mimeType};base64,${att.data}`}
               alt={att.name}
-              className="w-9 h-9 rounded-md object-cover border border-slate-200 dark:border-slate-700 shrink-0"
+              className="w-9 h-9 rounded-md object-cover border border-slate-200 dark:border-[rgba(244,244,245,0.1)] shrink-0"
             />
           ) : att.kind === 'pdf' ? (
             <div className="w-9 h-9 rounded-md bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
               <FileText className="w-4 h-4" />
             </div>
           ) : (
-            <div className="w-9 h-9 rounded-md bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-md bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-500 flex items-center justify-center shrink-0">
               <FileCode2 className="w-4 h-4" />
             </div>
           )}
@@ -111,7 +111,7 @@ export function AttachmentPreviewStrip({
             type="button"
             onClick={() => onRemove(att.id)}
             aria-label={`حذف ${att.name}`}
-            className="p-1 rounded-md text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-slate-200/70 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+            className="p-1 rounded-md text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-slate-200/70 dark:hover:bg-white/[0.06] cursor-pointer shrink-0"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -171,7 +171,7 @@ export function MessageAttachments({
             className={`inline-flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-[11px] max-w-[240px] ${
               onDarkBubble
                 ? 'bg-white/15 text-white border border-white/20'
-                : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700'
+                : 'bg-slate-100 dark:bg-white/[0.06] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-[rgba(244,244,245,0.1)]'
             }`}
           >
             {att.kind === 'pdf' ? (

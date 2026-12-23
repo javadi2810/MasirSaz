@@ -1,6 +1,15 @@
-import type { AIProvider, AISettings, ProviderKeyConfig } from '../types';
+import type { AIProvider, AISettings, CustomPresetSlot, ProviderKeyConfig } from '../types';
 
 export type PersonalAIProvider = Exclude<AIProvider, 'server_gemini'>;
+export type SettingsCardId =
+  | 'server_gemini'
+  | 'gemini'
+  | 'openrouter'
+  | 'openai'
+  | 'anthropic'
+  | 'deepseek'
+  | 'groq'
+  | 'custom';
 
 export const PERSONAL_PROVIDERS: PersonalAIProvider[] = [
   'gemini',
@@ -55,10 +64,28 @@ export function sanitizeApiKey(raw: string): string {
 
   if (
     (cleaned.startsWith('"') && cleaned.endsWith('"')) ||
-    (cleaned.startsWith("'") && cleaned.endsWith("'"))
+    (cleaned.startsWith("'") && cleaned.endsWith("'")) ||
+    (cleaned.startsWith('`') && cleaned.endsWith('`'))
   ) {
     cleaned = cleaned.slice(1, -1).trim();
   }
+
+  // Strip common pasted prefixes like "Authorization: Bearer ..." or "Bearer ..."
+  cleaned = cleaned.replace(/^authorization\s*:\s*/i, '').trim();
+  cleaned = cleaned.replace(/^bearer\s+/i, '').trim();
+
+  // Strip accidental KEY=value copy-paste from .env files
+  const envMatch = /^[A-Z][A-Z0-9_]{2,40}\s*=\s*(.+)$/.exec(cleaned);
+  if (envMatch && envMatch[1]?.trim()) {
+    cleaned = envMatch[1].trim();
+    if (
+      (cleaned.startsWith('"') && cleaned.endsWith('"')) ||
+      (cleaned.startsWith("'") && cleaned.endsWith("'"))
+    ) {
+      cleaned = cleaned.slice(1, -1).trim();
+    }
+  }
+
   return cleaned;
 }
 
@@ -202,6 +229,19 @@ export function emptyProviderConfig(): ProviderKeyConfig {
   return { apiKey: '', model: '', baseUrl: '' };
 }
 
+export function detectCustomSlot(baseUrl?: string): CustomPresetSlot {
+  const base = String(baseUrl || '').trim().toLowerCase();
+  if (base.includes('openrouter.ai')) return 'openrouter';
+  if (base.includes('api.deepseek.com')) return 'deepseek';
+  if (base.includes('api.groq.com')) return 'groq';
+  return 'custom';
+}
+
+export function resolveSettingsCardId(settings: Pick<AISettings, 'provider' | 'baseUrl'>): SettingsCardId {
+  if (settings.provider !== 'custom') return settings.provider;
+  return detectCustomSlot(settings.baseUrl);
+}
+
 export function ensureProviderConfigs(
   settings: Partial<AISettings>
 ): Partial<Record<PersonalAIProvider, ProviderKeyConfig>> {
@@ -224,6 +264,38 @@ export function ensureProviderConfigs(
   return existing;
 }
 
+export function ensureCustomPresetConfigs(
+  settings: Partial<AISettings>,
+  providerConfigs?: Partial<Record<PersonalAIProvider, ProviderKeyConfig>>
+): Partial<Record<CustomPresetSlot, ProviderKeyConfig>> {
+  const existing: Partial<Record<CustomPresetSlot, ProviderKeyConfig>> =
+    settings.customPresetConfigs && typeof settings.customPresetConfigs === 'object'
+      ? { ...settings.customPresetConfigs }
+      : {};
+
+  // Migrate legacy single `providerConfigs.custom` entry into its matching preset slot
+  const legacyCustom = providerConfigs?.custom || (settings.provider === 'custom'
+    ? {
+        apiKey: String(settings.apiKey || ''),
+        model: String(settings.model || ''),
+        baseUrl: String(settings.baseUrl || ''),
+      }
+    : undefined);
+
+  if (legacyCustom && (legacyCustom.apiKey || legacyCustom.model || legacyCustom.baseUrl)) {
+    const slot = detectCustomSlot(legacyCustom.baseUrl);
+    if (!existing[slot]) {
+      existing[slot] = {
+        apiKey: String(legacyCustom.apiKey || ''),
+        model: String(legacyCustom.model || ''),
+        baseUrl: String(legacyCustom.baseUrl || ''),
+      };
+    }
+  }
+
+  return existing;
+}
+
 export function normalizeAISettings(raw: Partial<AISettings> | null | undefined): AISettings {
   const provider: AIProvider =
     raw?.provider === 'gemini' ||
@@ -242,28 +314,52 @@ export function normalizeAISettings(raw: Partial<AISettings> | null | undefined)
     providerConfigs: raw?.providerConfigs,
   });
 
-  const activeConfig = isPersonalProvider(provider)
-    ? providerConfigs[provider] || emptyProviderConfig()
-    : emptyProviderConfig();
+  const customPresetConfigs = ensureCustomPresetConfigs(
+    {
+      provider,
+      model: raw?.model,
+      baseUrl: raw?.baseUrl,
+      apiKey: raw?.apiKey,
+      customPresetConfigs: raw?.customPresetConfigs,
+    },
+    providerConfigs
+  );
+
+  let activeConfig = emptyProviderConfig();
+  if (provider === 'custom') {
+    const activeSlot = detectCustomSlot(raw?.baseUrl || providerConfigs.custom?.baseUrl);
+    activeConfig = customPresetConfigs[activeSlot] || providerConfigs.custom || emptyProviderConfig();
+  } else if (isPersonalProvider(provider)) {
+    activeConfig = providerConfigs[provider] || emptyProviderConfig();
+  }
 
   return {
     provider,
     model: isPersonalProvider(provider)
-      ? activeConfig.model || String(raw?.model || '')
+      ? activeConfig.model !== undefined && activeConfig.model !== ''
+        ? activeConfig.model
+        : String(raw?.model || '')
       : String(raw?.model || ''),
-    baseUrl: isPersonalProvider(provider)
-      ? activeConfig.baseUrl || String(raw?.baseUrl || '')
-      : '',
+    baseUrl:
+      provider === 'custom'
+        ? activeConfig.baseUrl !== undefined && activeConfig.baseUrl !== ''
+          ? activeConfig.baseUrl
+          : String(raw?.baseUrl || '')
+        : '',
     apiKey: isPersonalProvider(provider)
-      ? activeConfig.apiKey || String(raw?.apiKey || '')
+      ? activeConfig.apiKey !== undefined && activeConfig.apiKey !== ''
+        ? activeConfig.apiKey
+        : String(raw?.apiKey || '')
       : '',
     githubToken: String(raw?.githubToken || ''),
     providerConfigs,
+    customPresetConfigs,
   };
 }
 
 /**
  * Updates the active provider's fields and mirrors them into `providerConfigs`
+ * (and `customPresetConfigs` for OpenRouter/DeepSeek/Groq/Custom)
  * so switching providers never loses or leaks keys across services.
  */
 export function updateActiveProviderFields(
@@ -271,6 +367,7 @@ export function updateActiveProviderFields(
   patch: Partial<Pick<AISettings, 'apiKey' | 'model' | 'baseUrl'>>
 ): AISettings {
   const configs = ensureProviderConfigs(current);
+  const customConfigs = ensureCustomPresetConfigs(current, configs);
   const nextModel = patch.model !== undefined ? patch.model : current.model;
   const nextBaseUrl = patch.baseUrl !== undefined ? patch.baseUrl : current.baseUrl;
   const nextApiKey = patch.apiKey !== undefined ? patch.apiKey : current.apiKey;
@@ -283,12 +380,22 @@ export function updateActiveProviderFields(
     };
   }
 
+  if (current.provider === 'custom') {
+    const slot = detectCustomSlot(nextBaseUrl);
+    customConfigs[slot] = {
+      apiKey: nextApiKey,
+      model: nextModel,
+      baseUrl: nextBaseUrl,
+    };
+  }
+
   return {
     ...current,
     model: nextModel,
     baseUrl: nextBaseUrl,
     apiKey: nextApiKey,
     providerConfigs: configs,
+    customPresetConfigs: customConfigs,
   };
 }
 
@@ -303,8 +410,17 @@ export function switchProviderSettings(
   if (current.provider === nextProvider) return current;
 
   const configs = ensureProviderConfigs(current);
+  const customConfigs = ensureCustomPresetConfigs(current, configs);
   if (isPersonalProvider(current.provider)) {
     configs[current.provider] = {
+      apiKey: current.apiKey,
+      model: current.model,
+      baseUrl: current.baseUrl,
+    };
+  }
+  if (current.provider === 'custom') {
+    const slot = detectCustomSlot(current.baseUrl);
+    customConfigs[slot] = {
       apiKey: current.apiKey,
       model: current.model,
       baseUrl: current.baseUrl,
@@ -319,6 +435,7 @@ export function switchProviderSettings(
       baseUrl: '',
       apiKey: '',
       providerConfigs: configs,
+      customPresetConfigs: customConfigs,
     };
   }
 
@@ -330,6 +447,87 @@ export function switchProviderSettings(
     baseUrl: target.baseUrl || '',
     apiKey: target.apiKey || '',
     providerConfigs: configs,
+    customPresetConfigs: customConfigs,
+  };
+}
+
+/**
+ * Switches cleanly between all 8 Settings cards (including independent slots
+ * for OpenRouter, DeepSeek, Groq, and Custom) without wiping or leaking any key.
+ */
+export function switchToSettingsCard(
+  current: AISettings,
+  targetCard: SettingsCardId,
+  defaults?: { baseUrl?: string; model?: string }
+): AISettings {
+  const configs = ensureProviderConfigs(current);
+  const customConfigs = ensureCustomPresetConfigs(current, configs);
+
+  // Save current active card into its own slot first
+  if (current.provider === 'custom') {
+    const currentSlot = detectCustomSlot(current.baseUrl);
+    customConfigs[currentSlot] = {
+      apiKey: current.apiKey,
+      model: current.model,
+      baseUrl: current.baseUrl,
+    };
+    configs.custom = customConfigs[currentSlot];
+  } else if (isPersonalProvider(current.provider)) {
+    configs[current.provider] = {
+      apiKey: current.apiKey,
+      model: current.model,
+      baseUrl: current.baseUrl,
+    };
+  }
+
+  if (targetCard === 'server_gemini') {
+    return {
+      ...current,
+      provider: 'server_gemini',
+      model: '',
+      baseUrl: '',
+      apiKey: '',
+      providerConfigs: configs,
+      customPresetConfigs: customConfigs,
+    };
+  }
+
+  if (
+    targetCard === 'openrouter' ||
+    targetCard === 'deepseek' ||
+    targetCard === 'groq' ||
+    targetCard === 'custom'
+  ) {
+    const saved = customConfigs[targetCard] || emptyProviderConfig();
+    const resolvedBaseUrl = saved.baseUrl || defaults?.baseUrl || '';
+    const resolvedModel = saved.model || defaults?.model || '';
+    const nextSlotConfig: ProviderKeyConfig = {
+      apiKey: saved.apiKey || '',
+      model: resolvedModel,
+      baseUrl: resolvedBaseUrl,
+    };
+    customConfigs[targetCard] = nextSlotConfig;
+    configs.custom = nextSlotConfig;
+    return {
+      ...current,
+      provider: 'custom',
+      apiKey: nextSlotConfig.apiKey,
+      model: nextSlotConfig.model,
+      baseUrl: nextSlotConfig.baseUrl,
+      providerConfigs: configs,
+      customPresetConfigs: customConfigs,
+    };
+  }
+
+  const target = configs[targetCard] || emptyProviderConfig();
+  return {
+    ...current,
+    provider: targetCard,
+    apiKey: target.apiKey || '',
+    model: target.model || '',
+    baseUrl: '',
+    providerConfigs: configs,
+    customPresetConfigs: customConfigs,
   };
 }
 
@@ -341,7 +539,16 @@ export function applyGuidePreset(
     baseUrl?: string;
   }
 ): AISettings {
-  const switched = switchProviderSettings(current, preset.provider);
+  const targetCard: SettingsCardId =
+    preset.provider === 'custom'
+      ? detectCustomSlot(preset.baseUrl)
+      : preset.provider;
+
+  const switched = switchToSettingsCard(current, targetCard, {
+    baseUrl: preset.baseUrl,
+    model: preset.model,
+  });
+
   return updateActiveProviderFields(switched, {
     model: preset.model !== undefined ? preset.model : switched.model,
     baseUrl: preset.baseUrl !== undefined ? preset.baseUrl : switched.baseUrl,
@@ -357,6 +564,34 @@ export function hasSavedKeyForProvider(
     return Boolean(sanitizeApiKey(settings.apiKey));
   }
   const saved = settings.providerConfigs?.[provider]?.apiKey || '';
+  return Boolean(sanitizeApiKey(saved));
+}
+
+export function hasSavedKeyForCard(
+  settings: AISettings,
+  cardId: SettingsCardId
+): boolean {
+  if (cardId === 'server_gemini') return false;
+  const activeCard = resolveSettingsCardId(settings);
+  if (activeCard === cardId) {
+    return Boolean(sanitizeApiKey(settings.apiKey));
+  }
+  if (
+    cardId === 'openrouter' ||
+    cardId === 'deepseek' ||
+    cardId === 'groq' ||
+    cardId === 'custom'
+  ) {
+    const saved = settings.customPresetConfigs?.[cardId]?.apiKey || '';
+    if (saved) return Boolean(sanitizeApiKey(saved));
+    // Fallback for legacy single `providerConfigs.custom`
+    const legacy = settings.providerConfigs?.custom;
+    if (legacy?.apiKey && detectCustomSlot(legacy.baseUrl) === cardId) {
+      return Boolean(sanitizeApiKey(legacy.apiKey));
+    }
+    return false;
+  }
+  const saved = settings.providerConfigs?.[cardId]?.apiKey || '';
   return Boolean(sanitizeApiKey(saved));
 }
 

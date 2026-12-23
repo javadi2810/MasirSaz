@@ -14,11 +14,14 @@ import {
   Palette,
 } from 'lucide-react';
 
+import type { CommitFileChangeStatus } from '@/types';
+
 export interface NestedFileItem {
   path: string;
   name?: string;
   reviewed?: boolean;
   hasDraft?: boolean;
+  changeStatus?: CommitFileChangeStatus;
 }
 
 interface TreeFolderNode {
@@ -27,6 +30,7 @@ interface TreeFolderNode {
   path: string;
   children: TreeNode[];
   fileCount: number;
+  changedCount: number;
 }
 
 interface TreeFileNode {
@@ -35,6 +39,7 @@ interface TreeFileNode {
   path: string;
   reviewed?: boolean;
   hasDraft?: boolean;
+  changeStatus?: CommitFileChangeStatus;
 }
 
 type TreeNode = TreeFolderNode | TreeFileNode;
@@ -113,12 +118,16 @@ function buildTree(files: NestedFileItem[], emptyDirs: string[] = []): {
       path: clean,
       reviewed: item.reviewed,
       hasDraft: item.hasDraft,
+      changeStatus: item.changeStatus,
     });
   }
 
-  const finalize = (folder: MutableFolder): { nodes: TreeNode[]; count: number } => {
+  const finalize = (
+    folder: MutableFolder
+  ): { nodes: TreeNode[]; count: number; changedCount: number } => {
     const folderNodes: TreeFolderNode[] = [];
     let totalCount = folder.files.length;
+    let totalChanged = folder.files.filter((f) => Boolean(f.changeStatus)).length;
 
     const sortedSubfolders = [...folder.folders.values()].sort((a, b) =>
       a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
@@ -127,12 +136,14 @@ function buildTree(files: NestedFileItem[], emptyDirs: string[] = []): {
     for (const sub of sortedSubfolders) {
       const result = finalize(sub);
       totalCount += result.count;
+      totalChanged += result.changedCount;
       folderNodes.push({
         kind: 'folder',
         name: sub.name,
         path: sub.path,
         children: result.nodes,
         fileCount: result.count,
+        changedCount: result.changedCount,
       });
     }
 
@@ -143,6 +154,7 @@ function buildTree(files: NestedFileItem[], emptyDirs: string[] = []): {
     return {
       nodes: [...folderNodes, ...sortedFiles],
       count: totalCount,
+      changedCount: totalChanged,
     };
   };
 
@@ -295,6 +307,15 @@ export function NestedFileTree({
               <Folder className="w-3.5 h-3.5 text-amber-500/85 shrink-0" />
             )}
             <span className="font-semibold truncate">{node.name}</span>
+            {node.changedCount > 0 && (
+              <span
+                title={`${node.changedCount} فایل تغییریافته در آخرین کامیت`}
+                className="inline-flex items-center gap-1 rounded px-1 py-px text-[9px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 tabular-nums shrink-0"
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                {node.changedCount}
+              </span>
+            )}
             <span className="ml-auto text-[10px] text-slate-400 dark:text-slate-500 tabular-nums shrink-0 pl-1">
               {node.fileCount}
             </span>
@@ -317,21 +338,47 @@ export function NestedFileTree({
     }
 
     const isSelected = selectedPath === node.path;
+    const status = node.changeStatus;
+
+    const statusRowClass =
+      status === 'modified'
+        ? 'bg-amber-50/90 dark:bg-amber-950/35 text-amber-900 dark:text-amber-200 border-l-2 border-l-amber-500 hover:bg-amber-100/80 dark:hover:bg-amber-950/55 font-medium'
+        : status === 'added'
+        ? 'bg-emerald-50/90 dark:bg-emerald-950/35 text-emerald-900 dark:text-emerald-200 border-l-2 border-l-emerald-500 hover:bg-emerald-100/80 dark:hover:bg-emerald-950/55 font-medium'
+        : status === 'renamed'
+        ? 'bg-sky-50/90 dark:bg-sky-950/35 text-sky-900 dark:text-sky-200 border-l-2 border-l-sky-500 hover:bg-sky-100/80 dark:hover:bg-sky-950/55 font-medium'
+        : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70';
+
+    const statusBadge =
+      status === 'modified'
+        ? { label: 'M', title: 'ویرایش‌شده در آخرین کامیت', cls: isSelected ? 'bg-amber-400/25 text-amber-100' : 'bg-amber-500/20 text-amber-700 dark:text-amber-300' }
+        : status === 'added'
+        ? { label: 'A', title: 'اضافه‌شده در آخرین کامیت', cls: isSelected ? 'bg-emerald-400/25 text-emerald-100' : 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300' }
+        : status === 'renamed'
+        ? { label: 'R', title: 'تغییر نام‌یافته در آخرین کامیت', cls: isSelected ? 'bg-sky-400/25 text-sky-100' : 'bg-sky-500/20 text-sky-700 dark:text-sky-300' }
+        : null;
+
     return (
       <button
         key={`file:${node.path}`}
         type="button"
         onClick={() => onSelectFile(node.path)}
         style={{ paddingLeft: `${depth * 14 + 22}px` }}
-        title={node.path}
+        title={statusBadge ? `${node.path} — ${statusBadge.title}` : node.path}
         className={`w-full flex items-center gap-1.5 pr-2 py-1.5 rounded-md text-left text-[11px] font-mono transition-colors cursor-pointer ${
-          isSelected
-            ? 'bg-indigo-600 text-white shadow-xs'
-            : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70'
+          isSelected ? 'bg-indigo-600 text-white shadow-xs' : statusRowClass
         }`}
       >
         <FileIcon name={node.name} active={isSelected} />
         <span className="truncate flex-1">{node.name}</span>
+        {statusBadge && (
+          <span
+            title={statusBadge.title}
+            className={`inline-flex items-center justify-center rounded px-1 py-px text-[9px] font-bold leading-none shrink-0 ${statusBadge.cls}`}
+          >
+            {statusBadge.label}
+          </span>
+        )}
         {showBadges && node.hasDraft && (
           <span
             title="دارای پیش‌نویس ویرایش‌شده آماده دانلود"

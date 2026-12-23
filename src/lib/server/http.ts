@@ -1,8 +1,11 @@
 import { NextResponse } from 'next/server';
 
+import { sanitizeApiKey } from '@/lib/aiKeyConfig';
+
 export function readGitHubToken(headers: Headers): string | undefined {
   const raw = headers.get('x-github-token');
-  return raw && raw.trim() ? raw.trim() : undefined;
+  const cleaned = raw ? sanitizeApiKey(raw) : '';
+  return cleaned || undefined;
 }
 
 export function headersToRecord(headers: Headers): Record<string, string | undefined> {

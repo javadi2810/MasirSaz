@@ -5,6 +5,7 @@ const PROJECTS_KEY = 'masirsaz_projects_v1';
 const ACTIVE_PROJECT_KEY = 'masirsaz_active_project_v1';
 const AI_SETTINGS_KEY = 'masirsaz_ai_settings_v1';
 const THEME_KEY = 'masirsaz_theme_v1';
+const AUTO_PULL_KEY = 'masirsaz_auto_pull_v1';
 
 export const DEFAULT_AI_SETTINGS: AISettings = {
   provider: 'server_gemini',
@@ -22,6 +23,7 @@ export function createDefaultProject(): ProjectData {
     name: 'پروژه جدید من',
     repoUrl: '',
     ideas: '',
+    goals: [],
     ideaItems: [],
     roadmap: {
       summary: '',
@@ -58,6 +60,7 @@ export function loadProjects(): ProjectData[] {
     }
     return parsed.map((p) => ({
       ...p,
+      goals: Array.isArray(p.goals) ? p.goals : [],
       ideaItems: normalizeIdeaNumbers(Array.isArray(p.ideaItems) ? p.ideaItems : []),
       review: p.review && typeof p.review === 'object'
         ? {
@@ -122,6 +125,12 @@ export function saveProjects(projects: ProjectData[]): void {
     const slim = projects.map((p) => ({
       ...p,
       chatHistory: stripHeavyAttachmentsForStorage(p.chatHistory),
+      ideaItems: (p.ideaItems || []).map((idea) => ({
+        ...idea,
+        chatHistory: idea.chatHistory
+          ? stripHeavyAttachmentsForStorage(idea.chatHistory)
+          : undefined,
+      })),
       roadmap: {
         ...p.roadmap,
         phases: (p.roadmap.phases || []).map((ph) => ({
@@ -197,11 +206,12 @@ export function loadAISettings(): AISettings {
   }
 }
 
-export function saveAISettings(settings: AISettings): void {
+export function saveAISettings(settings: AISettings): boolean {
   try {
     localStorage.setItem(AI_SETTINGS_KEY, JSON.stringify(normalizeAISettings(settings)));
+    return true;
   } catch {
-    // ignore
+    return false;
   }
 }
 
@@ -217,6 +227,24 @@ export function loadTheme(): 'dark' | 'light' {
 export function saveTheme(theme: 'dark' | 'light'): void {
   try {
     localStorage.setItem(THEME_KEY, theme);
+  } catch {
+    // ignore
+  }
+}
+
+export function loadAutoPullEnabled(): boolean {
+  try {
+    const saved = localStorage.getItem(AUTO_PULL_KEY);
+    if (saved === 'false') return false;
+    return true;
+  } catch {
+    return true;
+  }
+}
+
+export function saveAutoPullEnabled(enabled: boolean): void {
+  try {
+    localStorage.setItem(AUTO_PULL_KEY, enabled ? 'true' : 'false');
   } catch {
     // ignore
   }
@@ -356,12 +384,33 @@ export function exportProjectToMarkdown(project: ProjectData): string {
     lines.push(project.roadmap.summary);
     lines.push('');
   }
+  const goals = Array.isArray(project.goals) ? project.goals : [];
+  if (goals.length > 0) {
+    lines.push('## اهداف پروژه');
+    goals.forEach((goal, idx) => {
+      lines.push(
+        `- [${goal.done ? 'x' : ' '}] **هدف ${idx + 1}: ${goal.title}** (${goal.priority})${goal.description ? ` — ${goal.description}` : ''}`
+      );
+    });
+    lines.push('');
+  }
   if (ideaItems.length > 0) {
     lines.push('## لیست ایده‌ها');
     const sortedIdeas = [...ideaItems].sort((a, b) => (a.number || 0) - (b.number || 0));
     for (const idea of sortedIdeas) {
       const check = idea.status === 'done' ? 'x' : ' ';
       lines.push(`- [${check}] **ایده #${idea.number}:** ${idea.title}${idea.description ? ` — ${idea.description}` : ''}`);
+      if (idea.targetFiles?.length) {
+        lines.push(`  - **فایل‌های مرتبط:** ${idea.targetFiles.map((f) => `\`${f}\``).join('، ')}`);
+      }
+      if (idea.commitMessage) {
+        lines.push(`  - **پیام کامیت:** \`${idea.commitMessage}\``);
+      }
+      if (idea.prompt?.trim()) {
+        lines.push('  ```text');
+        lines.push(idea.prompt.trim());
+        lines.push('  ```');
+      }
     }
     lines.push('');
   }

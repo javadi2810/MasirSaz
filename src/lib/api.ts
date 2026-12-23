@@ -16,6 +16,7 @@ import type {
   TreeEntry,
 } from '../types';
 import { sanitizeApiKey, validateHeaderSafeToken } from './aiKeyConfig';
+import { normalizeGitHubRepoUrl } from './githubUrl';
 
 function serializeHistoryForApi(
   history: Array<{ role: 'user' | 'assistant'; content: string; attachments?: ChatAttachment[] }>
@@ -55,10 +56,8 @@ function buildAIHeaders(settings: AISettings): Record<string, string> {
       headers['x-ai-api-key'] = cleanedKey;
     }
   }
-  const ghErr = validateHeaderSafeToken(settings.githubToken, 'توکن گیت‌هاب');
-  if (ghErr) throw new Error(ghErr);
   const cleanedGh = sanitizeApiKey(settings.githubToken);
-  if (cleanedGh) {
+  if (cleanedGh && !validateHeaderSafeToken(cleanedGh, 'توکن گیت‌هاب')) {
     headers['x-github-token'] = cleanedGh;
   }
   return headers;
@@ -107,10 +106,11 @@ export async function cloneRepoApi(
   url: string,
   settings: AISettings
 ): Promise<{ repo: RepoSummary; action: 'cloned' | 'pulled' }> {
+  const normalizedUrl = normalizeGitHubRepoUrl(url);
   const res = await fetch('/api/repos/clone', {
     method: 'POST',
     headers: buildRepoHeaders(settings),
-    body: JSON.stringify({ url }),
+    body: JSON.stringify({ url: normalizedUrl }),
   });
   return parseResponse(res);
 }
@@ -126,7 +126,11 @@ export async function pullRepoApi(
   return parseResponse(res);
 }
 
-export async function fetchRepoTreeApi(repoId: string): Promise<{ tree: TreeEntry[] }> {
+export async function fetchRepoTreeApi(repoId: string): Promise<{
+  tree: TreeEntry[];
+  latestCommitChanges?: import('../types').CommitChangedFile[];
+  latestCommitHash?: string;
+}> {
   const res = await fetch(`/api/repos/${encodeURIComponent(repoId)}/tree`);
   return parseResponse(res);
 }
@@ -156,6 +160,7 @@ export async function generateRoadmapApi(params: {
   settings: AISettings;
   projectName: string;
   ideas: string;
+  goals?: import('../types').GoalItem[];
   ideaItems?: IdeaItem[];
   repoId?: string;
   mode: 'create' | 'update';
@@ -171,6 +176,7 @@ export async function generateRoadmapApi(params: {
       aiConfig: buildAIConfigBody(params.settings),
       projectName: params.projectName,
       ideas: params.ideas,
+      goals: params.goals || [],
       ideaItems: params.ideaItems || [],
       repoId: params.repoId,
       mode: params.mode,
@@ -207,8 +213,11 @@ export async function brainstormIdeaApi(params: {
   settings: AISettings;
   projectName: string;
   ideas: string;
+  goals?: import('../types').GoalItem[];
   ideaItems: IdeaItem[];
   roadmap: ProjectRoadmap;
+  review?: ProjectReview;
+  repoMeta?: RepoSummary;
   repoId?: string;
   history: Array<{ role: 'user' | 'assistant'; content: string; attachments?: ChatAttachment[] }>;
 }): Promise<{
@@ -223,9 +232,77 @@ export async function brainstormIdeaApi(params: {
       aiConfig: buildAIConfigBody(params.settings),
       projectName: params.projectName,
       ideas: params.ideas,
+      goals: params.goals || [],
       ideaItems: params.ideaItems,
       roadmap: params.roadmap,
+      review: params.review,
+      repoMeta: params.repoMeta,
       repoId: params.repoId,
+      history: serializeHistoryForApi(params.history),
+    }),
+  });
+  return parseResponse(res);
+}
+
+export async function refineIdeaApi(params: {
+  settings: AISettings;
+  projectName: string;
+  repoId?: string;
+  repoMeta?: RepoSummary;
+  ideas: string;
+  goals?: import('../types').GoalItem[];
+  ideaItems?: IdeaItem[];
+  roadmap?: ProjectRoadmap;
+  review?: ProjectReview;
+  idea: IdeaItem;
+  history: Array<{ role: 'user' | 'assistant'; content: string; attachments?: ChatAttachment[] }>;
+}): Promise<{
+  reply: string;
+  shouldUpdate: boolean;
+  updatedIdea: {
+    title: string;
+    description: string;
+    priority: PriorityLevel;
+    targetFiles: string[];
+    commitMessage: string;
+    prompt: string;
+  } | null;
+  referencedFiles: string[];
+}> {
+  const res = await fetch('/api/ai/refine-idea', {
+    method: 'POST',
+    headers: buildAIHeaders(params.settings),
+    body: JSON.stringify({
+      aiConfig: buildAIConfigBody(params.settings),
+      projectName: params.projectName,
+      repoId: params.repoId,
+      repoMeta: params.repoMeta,
+      ideas: params.ideas,
+      goals: params.goals || [],
+      ideaItems: (params.ideaItems || []).map((i) => ({
+        id: i.id,
+        number: i.number,
+        title: i.title,
+        description: i.description,
+        priority: i.priority,
+        status: i.status,
+        prompt: i.prompt,
+        targetFiles: i.targetFiles,
+        commitMessage: i.commitMessage,
+      })),
+      roadmap: params.roadmap,
+      review: params.review,
+      idea: {
+        id: params.idea.id,
+        number: params.idea.number,
+        title: params.idea.title,
+        description: params.idea.description,
+        priority: params.idea.priority,
+        status: params.idea.status,
+        prompt: params.idea.prompt,
+        targetFiles: params.idea.targetFiles,
+        commitMessage: params.idea.commitMessage,
+      },
       history: serializeHistoryForApi(params.history),
     }),
   });
@@ -432,8 +509,10 @@ export async function chatWithProjectApi(params: {
   settings: AISettings;
   projectName: string;
   ideas: string;
+  goals?: import('../types').GoalItem[];
   ideaItems?: IdeaItem[];
   review?: ProjectReview;
+  repoMeta?: RepoSummary;
   lastSyncReport?: SyncReport | null;
   repoId?: string;
   roadmap: ProjectRoadmap;
@@ -446,8 +525,10 @@ export async function chatWithProjectApi(params: {
       aiConfig: buildAIConfigBody(params.settings),
       projectName: params.projectName,
       ideas: params.ideas,
+      goals: params.goals || [],
       ideaItems: params.ideaItems || [],
       review: params.review,
+      repoMeta: params.repoMeta,
       lastSyncReport: params.lastSyncReport || null,
       repoId: params.repoId,
       roadmap: params.roadmap,
@@ -533,8 +614,9 @@ export async function checkRepoUpdatesApi(
   settings: AISettings
 ): Promise<RemoteUpdateStatus> {
   const headers: Record<string, string> = {};
-  if (settings.githubToken?.trim()) {
-    headers['x-github-token'] = settings.githubToken.trim();
+  const cleanedGh = sanitizeApiKey(settings.githubToken);
+  if (cleanedGh && !validateHeaderSafeToken(cleanedGh, 'توکن گیت‌هاب')) {
+    headers['x-github-token'] = cleanedGh;
   }
   const res = await fetch(`/api/repos/${encodeURIComponent(repoId)}/check-updates`, {
     method: 'GET',
@@ -619,3 +701,40 @@ export async function chatWithMonetizationApi(params: {
   });
   return parseResponse(res);
 }
+
+export async function fetchBackendScanApi(
+  repoId: string
+): Promise<{ scan: import('../types').BackendScanSnapshot }> {
+  const res = await fetch(`/api/repos/${encodeURIComponent(repoId)}/backend-scan`, {
+    method: 'GET',
+    cache: 'no-store',
+  });
+  return parseResponse(res);
+}
+
+export async function analyzeBackendApi(params: {
+  settings: AISettings;
+  projectName: string;
+  ideas: string;
+  ideaItems?: IdeaItem[];
+  roadmap?: ProjectRoadmap;
+  repoId: string;
+}): Promise<{
+  analysis: import('../types').BackendAnalysis;
+  scan: import('../types').BackendScanSnapshot;
+}> {
+  const res = await fetch('/api/ai/analyze-backend', {
+    method: 'POST',
+    headers: buildAIHeaders(params.settings),
+    body: JSON.stringify({
+      aiConfig: buildAIConfigBody(params.settings),
+      projectName: params.projectName,
+      ideas: params.ideas,
+      ideaItems: params.ideaItems || [],
+      roadmap: params.roadmap || null,
+      repoId: params.repoId,
+    }),
+  });
+  return parseResponse(res);
+}
+

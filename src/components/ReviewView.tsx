@@ -14,11 +14,13 @@ import {
   MessageSquare,
   RefreshCw,
   ScanSearch,
+  Server,
   Trash2,
 } from 'lucide-react';
 import type {
   AISettings,
   AuditSuggestedIdea,
+  BackendAnalysis,
   ChatMessage,
   IssueItem,
   MonetizationAnalysis,
@@ -30,6 +32,7 @@ import { CopyButton } from '@/components/CopyButton';
 import { SectionHelpButton } from '@/components/SectionHelpButton';
 import { FinalAuditCard } from '@/components/FinalAuditCard';
 import { MonetizationSection } from '@/components/MonetizationSection';
+import { BackendConnectionsSection } from '@/components/BackendConnectionsSection';
 import { ReviewChatSection } from '@/components/ReviewChatSection';
 
 interface ReviewViewProps {
@@ -46,6 +49,8 @@ interface ReviewViewProps {
   onAddSuggestedIdea: (idea: AuditSuggestedIdea) => void;
   onSaveMonetization: (analysis: MonetizationAnalysis) => void;
   onToggleMonetizationStepDone: (stepId: string) => void;
+  onSaveBackendAnalysis: (analysis: BackendAnalysis) => void;
+  onToggleBackendSectionDone: (sectionId: string) => void;
   onUpdateMonetizationChat: (messages: ChatMessage[]) => void;
   onUpdateReviewChat: (messages: ChatMessage[]) => void;
   onAddReviewIssue: (issue: SuggestedReviewIssue) => void;
@@ -56,7 +61,7 @@ interface ReviewViewProps {
 }
 
 type IssueFilter = 'all' | 'open' | 'critical' | 'resolved';
-type ReviewSubTab = 'architecture' | 'monetization';
+type ReviewSubTab = 'architecture' | 'backend' | 'monetization';
 
 const SEVERITY_META: Record<PriorityLevel, { label: string; textClass: string }> = {
   critical: { label: 'بحرانی', textClass: 'text-red-600 dark:text-red-400' },
@@ -86,6 +91,8 @@ export function ReviewView({
   onAddSuggestedIdea,
   onSaveMonetization,
   onToggleMonetizationStepDone,
+  onSaveBackendAnalysis,
+  onToggleBackendSectionDone,
   onUpdateMonetizationChat,
   onUpdateReviewChat,
   onAddReviewIssue,
@@ -262,8 +269,38 @@ export function ReviewView({
 
         <button
           type="button"
+          onClick={() => setSubTab('backend')}
+          className={`flex-1 min-w-0 sm:min-w-[180px] inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-lg text-[12px] sm:text-sm font-semibold transition-colors cursor-pointer ${
+            subTab === 'backend'
+              ? 'bg-sky-600 text-white shadow-sm'
+              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70'
+          }`}
+        >
+          <Server className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+          <span>بک‌اند و اتصال بخش‌ها</span>
+          {(() => {
+            const disconnected = (review.backendAnalysis?.sections || []).filter(
+              (s) => s.status !== 'connected' && !s.done
+            ).length;
+            if (disconnected === 0) return null;
+            return (
+              <span
+                className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${
+                  subTab === 'backend'
+                    ? 'bg-white/25 text-white'
+                    : 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                }`}
+              >
+                {disconnected}
+              </span>
+            );
+          })()}
+        </button>
+
+        <button
+          type="button"
           onClick={() => setSubTab('monetization')}
-          className={`flex-1 min-w-0 sm:min-w-[200px] inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-lg text-[12px] sm:text-sm font-semibold transition-colors cursor-pointer ${
+          className={`flex-1 min-w-0 sm:min-w-[180px] inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-lg text-[12px] sm:text-sm font-semibold transition-colors cursor-pointer ${
             subTab === 'monetization'
               ? 'bg-emerald-600 text-white shadow-sm'
               : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70'
@@ -300,7 +337,15 @@ export function ReviewView({
         </button>
       </div>
 
-      {subTab === 'monetization' ? (
+      {subTab === 'backend' ? (
+        <BackendConnectionsSection
+          project={project}
+          settings={settings}
+          onSaveBackendAnalysis={onSaveBackendAnalysis}
+          onToggleSectionDone={onToggleBackendSectionDone}
+          onGoToRepo={onGoToRepo}
+        />
+      ) : subTab === 'monetization' ? (
         <MonetizationSection
           project={project}
           settings={settings}

@@ -18,7 +18,7 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react';
-import type { PriorityLevel, ProjectData, RoadmapPhase, StageItem } from '../types';
+import type { GoalItem, PriorityLevel, ProjectData, RoadmapPhase, StageItem } from '../types';
 import {
   exportProjectToMarkdown,
   getRoadmapStats,
@@ -26,6 +26,7 @@ import {
   resolveStageIdeas,
 } from '../lib/storage';
 import { CopyButton } from './CopyButton';
+import { GoalsPanel } from './GoalsPanel';
 import { SectionHelpButton } from './SectionHelpButton';
 
 interface RoadmapViewProps {
@@ -37,6 +38,9 @@ interface RoadmapViewProps {
   onOpenEditStage: (phase: RoadmapPhase, stage: StageItem | null) => void;
   onDeleteStage: (phaseId: string, stageId: string) => void;
   onAddPhase: () => void;
+  onUpdateGoals?: (goals: GoalItem[]) => void;
+  generatingRoadmap?: boolean;
+  onGenerateRoadmapFromGoals?: (mode: 'create' | 'update') => void;
   initialIdeaFilter?: number | null;
   onClearInitialIdeaFilter?: () => void;
   onJumpToIdea?: (ideaId: string) => void;
@@ -63,6 +67,9 @@ export function RoadmapView({
   onOpenEditStage,
   onDeleteStage,
   onAddPhase,
+  onUpdateGoals,
+  generatingRoadmap = false,
+  onGenerateRoadmapFromGoals,
   initialIdeaFilter,
   onClearInitialIdeaFilter,
   onJumpToIdea,
@@ -249,6 +256,18 @@ export function RoadmapView({
             />
           </div>
         </div>
+
+        {onUpdateGoals && (
+          <GoalsPanel
+            goals={project.goals || []}
+            onChangeGoals={onUpdateGoals}
+            compact
+            hasRepo={Boolean(project.repoId)}
+            hasRoadmap={stats.total > 0}
+            generating={generatingRoadmap}
+            onGenerateFromGoals={onGenerateRoadmapFromGoals}
+          />
+        )}
       </section>
 
       {/* Filter & search toolbar */}

@@ -73,8 +73,10 @@ export function ChatView({
         settings,
         projectName: project.name,
         ideas: project.ideas,
+        goals: project.goals || [],
         ideaItems: project.ideaItems,
         review: project.review,
+        repoMeta: project.repoMeta,
         lastSyncReport: project.lastSyncReport,
         repoId: project.repoId,
         roadmap: project.roadmap,
@@ -104,47 +106,51 @@ export function ChatView({
   ];
 
   return (
-    <div className="flex flex-col h-[calc(100dvh-134px)] sm:h-[calc(100dvh-152px)] lg:h-[calc(100dvh-120px)] min-h-[400px] max-w-4xl">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2.5 sm:gap-3 pb-3 sm:pb-4 border-b border-slate-200 dark:border-slate-800 shrink-0">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <h1 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-50">
+    <div className="flex flex-col h-[calc(100dvh-120px)] sm:h-[calc(100dvh-152px)] lg:h-[calc(100dvh-108px)] min-h-[340px] max-w-4xl">
+      {/* Header: single compact row on mobile, full details on desktop */}
+      <div className="flex items-center justify-between gap-2 pb-2.5 sm:pb-4 border-b border-slate-200 dark:border-slate-800 shrink-0">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+            <h1 className="text-[15px] sm:text-xl font-bold text-slate-900 dark:text-slate-50 truncate">
               گفتگو با هوش مصنوعی
             </h1>
-            <SectionHelpButton sectionId="chat" size="sm" />
+            <SectionHelpButton sectionId="chat" size="xs" />
           </div>
-          <p className="text-[11.5px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5 sm:mt-1 leading-5">
+          <p className="hidden sm:block text-xs text-slate-500 dark:text-slate-400 mt-1 leading-5">
             متصل به کل ایده‌ها، نقشه راه، نقد، ایرادات و آخرین کد پروژه
             {project.repoMeta
               ? ` · ریپازیتوری ${project.repoMeta.owner}/${project.repoMeta.repo}`
               : ' · برای بررسی از روی کد، ریپازیتوری را کلون کن'}
           </p>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
           <button
             type="button"
             onClick={onGoToIdeas}
-            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-[11.5px] sm:text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap shrink-0"
+            aria-label="به‌روزرسانی نقشه"
+            title="به‌روزرسانی نقشه"
+            className="inline-flex items-center justify-center gap-1.5 w-8 h-8 sm:w-auto sm:h-auto sm:px-3 sm:py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap shrink-0"
           >
-            <RefreshCw className="w-3.5 h-3.5" />
-            <span>به‌روزرسانی نقشه</span>
+            <RefreshCw className="w-3.5 h-3.5 shrink-0" />
+            <span className="hidden sm:inline">به‌روزرسانی نقشه</span>
           </button>
           <button
             type="button"
             onClick={() => onUpdateChatHistory([])}
-            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-[11.5px] sm:text-xs text-slate-500 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer whitespace-nowrap shrink-0"
+            aria-label="پاک کردن گفتگو"
+            title="پاک کردن گفتگو"
+            className="inline-flex items-center justify-center gap-1.5 w-8 h-8 sm:w-auto sm:h-auto sm:px-3 sm:py-1.5 rounded-lg text-xs text-slate-500 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer whitespace-nowrap shrink-0"
           >
-            <Trash2 className="w-3.5 h-3.5" />
-            <span>پاک کردن گفتگو</span>
+            <Trash2 className="w-3.5 h-3.5 shrink-0" />
+            <span className="hidden sm:inline">پاک کردن گفتگو</span>
           </button>
         </div>
       </div>
 
       {/* Messages area */}
-      <div className="flex-1 overflow-y-auto py-3.5 sm:py-5 space-y-3.5 sm:space-y-5">
+      <div className="flex-1 overflow-y-auto py-3 sm:py-5 space-y-3.5 sm:space-y-5">
         {project.chatHistory.length === 0 && (
-          <div className="py-5 sm:py-10 space-y-3 sm:space-y-4">
+          <div className="py-4 sm:py-10 space-y-3 sm:space-y-4">
             <p className="text-[12.5px] sm:text-sm text-slate-600 dark:text-slate-400 leading-6">
               هر سؤالی درباره پروژه، ایده‌های جدید، ساختار کد یا اولویت مراحل داری بپرس:
             </p>

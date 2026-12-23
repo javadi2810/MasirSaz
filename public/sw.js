@@ -1,10 +1,11 @@
-const CACHE_NAME = 'masirsaz-pwa-v1';
+const CACHE_NAME = 'masirsaz-pwa-v11';
 const APP_SHELL = [
   '/',
   '/manifest.webmanifest',
   '/icon.svg',
   '/pwa-192x192.png',
   '/pwa-512x512.png',
+  '/pwa-maskable-512x512.png',
   '/apple-touch-icon.png',
 ];
 
@@ -12,10 +13,9 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => cache.addAll(APP_SHELL))
-      .catch(() => {
-        // Skip precache errors cleanly during dev/preview reloads
-      })
+      .then((cache) =>
+        Promise.allSettled(APP_SHELL.map((url) => cache.add(url)))
+      )
       .then(() => self.skipWaiting())
   );
 });

@@ -164,18 +164,21 @@ function InstallGuideModal({
         ) : (
           <ol className="space-y-2.5 text-xs text-slate-700 dark:text-slate-300 leading-6 list-decimal pr-5">
             <li>
-              در مرورگر Chrome یا Edge، روی آیکون منوی سه‌نقطه یا آیکون نصب در نوار آدرس کلیک کن.
+              برای نصب واقعی بین اپ‌ها (نه فقط میانبر صفحه اصلی)، سایت را مستقیماً در مرورگر{' '}
+              <strong className="font-semibold text-slate-900 dark:text-slate-100">Chrome</strong>{' '}
+              یا{' '}
+              <strong className="font-semibold text-slate-900 dark:text-slate-100">Edge</strong>{' '}
+              باز کن (نه مرورگر داخلی تلگرام/اینستاگرام).
             </li>
             <li>
-              گزینه{' '}
+              روی منوی سه‌نقطه مرورگر یا آیکون نصب در نوار آدرس بزن و گزینه{' '}
               <strong className="font-semibold text-slate-900 dark:text-slate-100">
                 Install app / نصب برنامه
               </strong>{' '}
-              یا{' '}
-              <strong className="font-semibold text-slate-900 dark:text-slate-100">
-                Add to Home screen
-              </strong>{' '}
-              را بزن.
+              را انتخاب کن تا کامل در لیست برنامه‌های گوشی (App Drawer) نصب شود.
+            </li>
+            <li>
+              اگر فقط «Add to Home screen» نمایش داده شد، معمولاً باید چند ثانیه صبر کنی یا از آدرس مستقل (خارج از قاب پیش‌نمایش) نصب کنی.
             </li>
           </ol>
         )}

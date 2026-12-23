@@ -33,7 +33,14 @@ interface IdeaBrainstormDrawerProps {
   onClose: () => void;
   project: ProjectData;
   settings: AISettings;
-  onAddIdea: (idea: { title: string; description: string; priority: PriorityLevel }) => void;
+  onAddIdea: (idea: {
+    title: string;
+    description: string;
+    priority: PriorityLevel;
+    prompt?: string;
+    targetFiles?: string[];
+    commitMessage?: string;
+  }) => void;
 }
 
 const VERDICT_STYLES: Record<
@@ -73,6 +80,9 @@ export function IdeaBrainstormDrawer({
   const [draftTitle, setDraftTitle] = useState('');
   const [draftDesc, setDraftDesc] = useState('');
   const [draftPriority, setDraftPriority] = useState<PriorityLevel>('medium');
+  const [draftPrompt, setDraftPrompt] = useState('');
+  const [draftTargetFiles, setDraftTargetFiles] = useState<string[]>([]);
+  const [draftCommitMessage, setDraftCommitMessage] = useState('');
   const [addedNotice, setAddedNotice] = useState(false);
 
   const endRef = useRef<HTMLDivElement>(null);
@@ -126,8 +136,11 @@ export function IdeaBrainstormDrawer({
         settings,
         projectName: project.name,
         ideas: project.ideas,
+        goals: project.goals || [],
         ideaItems: project.ideaItems || [],
         roadmap: project.roadmap,
+        review: project.review,
+        repoMeta: project.repoMeta,
         repoId: project.repoId,
         history: nextHistory.map((m) => ({
           role: m.role,
@@ -150,6 +163,9 @@ export function IdeaBrainstormDrawer({
         setDraftTitle(res.evaluation.suggestedIdea.title);
         setDraftDesc(res.evaluation.suggestedIdea.description);
         setDraftPriority(res.evaluation.suggestedIdea.priority);
+        setDraftPrompt(res.evaluation.suggestedIdea.prompt || '');
+        setDraftTargetFiles(res.evaluation.suggestedIdea.targetFiles || []);
+        setDraftCommitMessage(res.evaluation.suggestedIdea.commitMessage || '');
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'خطا در بررسی ایده.');
@@ -165,6 +181,9 @@ export function IdeaBrainstormDrawer({
       title,
       description: draftDesc.trim(),
       priority: draftPriority,
+      prompt: draftPrompt.trim() || undefined,
+      targetFiles: draftTargetFiles.length > 0 ? draftTargetFiles : undefined,
+      commitMessage: draftCommitMessage.trim() || undefined,
     });
     setAddedNotice(true);
     setEvaluation(null);
@@ -172,6 +191,9 @@ export function IdeaBrainstormDrawer({
     setDraftTitle('');
     setDraftDesc('');
     setDraftPriority('medium');
+    setDraftPrompt('');
+    setDraftTargetFiles([]);
+    setDraftCommitMessage('');
     onClose();
   };
 
@@ -183,6 +205,9 @@ export function IdeaBrainstormDrawer({
     setDraftTitle('');
     setDraftDesc('');
     setDraftPriority('medium');
+    setDraftPrompt('');
+    setDraftTargetFiles([]);
+    setDraftCommitMessage('');
     setAddedNotice(false);
   };
 
@@ -363,6 +388,19 @@ export function IdeaBrainstormDrawer({
                     placeholder="توضیح نهایی ایده"
                     className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
+                  <div className="space-y-1">
+                    <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                      پرامپت آماده اجرا برای این ایده (اختیاری — قابل ویرایش بعد از ثبت):
+                    </label>
+                    <textarea
+                      value={draftPrompt}
+                      onChange={(e) => setDraftPrompt(e.target.value)}
+                      rows={3}
+                      dir="auto"
+                      placeholder="پرامپت ساخت ایده که توسط هوش مصنوعی تنظیم شده است..."
+                      className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs leading-6 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                  </div>
                   <button
                     type="button"
                     disabled={!draftTitle.trim()}

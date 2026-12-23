@@ -27,36 +27,29 @@ import { ApiKeyGuideModal } from '@/components/ApiKeyGuideModal';
 import {
   applyGuidePreset,
   CUSTOM_PROVIDER_PRESETS,
+  detectCustomSlot,
   detectKeyMismatch,
-  hasSavedKeyForProvider,
+  hasSavedKeyForCard,
   maskApiKey,
+  resolveSettingsCardId,
   sanitizeApiKey,
-  switchProviderSettings,
+  switchToSettingsCard,
   updateActiveProviderFields,
   validateHeaderSafeToken,
   type PersonalAIProvider,
+  type SettingsCardId,
 } from '@/lib/aiKeyConfig';
 import type { GuideProviderId } from '@/lib/apiKeyGuide';
 
 interface SettingsViewProps {
   settings: AISettings;
-  onChangeSettings: (next: AISettings) => void;
+  onChangeSettings: (next: AISettings) => boolean | void;
   hasServerGeminiKey: boolean;
   theme: 'dark' | 'light';
   onToggleTheme: () => void;
   projects: ProjectData[];
   onImportProjects: (projects: ProjectData[]) => void;
 }
-
-type SettingsCardId =
-  | 'server_gemini'
-  | 'gemini'
-  | 'openrouter'
-  | 'openai'
-  | 'anthropic'
-  | 'deepseek'
-  | 'groq'
-  | 'custom';
 
 interface ProviderCardOption {
   id: SettingsCardId;
@@ -172,17 +165,8 @@ const PROVIDER_OPTIONS: ProviderCardOption[] = [
   },
 ];
 
-function resolveActiveCardId(settings: AISettings): SettingsCardId {
-  if (settings.provider !== 'custom') return settings.provider;
-  const base = settings.baseUrl.trim().toLowerCase();
-  if (base.includes('openrouter.ai')) return 'openrouter';
-  if (base.includes('api.deepseek.com')) return 'deepseek';
-  if (base.includes('api.groq.com')) return 'groq';
-  return 'custom';
-}
-
 function settingsToGuideId(settings: AISettings): GuideProviderId {
-  const cardId = resolveActiveCardId(settings);
+  const cardId = resolveSettingsCardId(settings);
   if (
     cardId === 'gemini' ||
     cardId === 'openrouter' ||
@@ -217,11 +201,11 @@ export function SettingsView({
   const fileRef = useRef<HTMLInputElement>(null);
   const apiKeyInputRef = useRef<HTMLInputElement>(null);
 
-  const activeCardId = resolveActiveCardId(settings);
+  const activeCardId = resolveSettingsCardId(settings);
   const selectedProviderMeta = PROVIDER_OPTIONS.find((p) => p.id === activeCardId);
   const keyMismatch = detectKeyMismatch(settings.provider, settings.apiKey);
   const githubTokenError = validateHeaderSafeToken(settings.githubToken, 'توکن گیت‌هاب');
-  const activeKeyIsSet = hasSavedKeyForProvider(settings, settings.provider);
+  const activeKeyIsSet = hasSavedKeyForCard(settings, activeCardId);
 
   const openGuide = (target?: GuideProviderId) => {
     setGuideInitialProvider(target || settingsToGuideId(settings));
@@ -230,7 +214,21 @@ export function SettingsView({
 
   const flashSaved = (text: string) => {
     setSavedNotice(text);
-    window.setTimeout(() => setSavedNotice(null), 3000);
+    window.setTimeout(() => setSavedNotice(null), 3500);
+  };
+
+  const persistSettingsWithFeedback = (next: AISettings, successText: string) => {
+    const saved = onChangeSettings(next);
+    if (saved === false) {
+      setSavedNotice(null);
+      setTestResult({
+        ok: false,
+        text: 'ذخیره در مرورگر انجام نشد (احتمالاً حالت ناشناس/Private یا محدودیت حافظه مرورگر فعال است). کلید فقط تا قبل از بستن صفحه فعال می‌ماند.',
+      });
+      return false;
+    }
+    flashSaved(successText);
+    return true;
   };
 
   const handleSaveCurrentKey = () => {
@@ -255,26 +253,25 @@ export function SettingsView({
     }
 
     const ghErr = validateHeaderSafeToken(cleanedGithub, 'توکن گیت‌هاب');
-    if (ghErr) {
-      setTestResult({ ok: false, text: ghErr });
-      return;
-    }
-
     const updated = updateActiveProviderFields(
-      { ...settings, githubToken: cleanedGithub },
+      { ...settings, githubToken: ghErr ? settings.githubToken : cleanedGithub },
       {
         apiKey: cleanedKey,
         model: cleanedModel,
         baseUrl: cleanedBaseUrl,
       }
     );
-    onChangeSettings(updated);
-    setTestResult(null);
-    flashSaved(
+    const ok = persistSettingsWithFeedback(
+      updated,
       settings.provider === 'server_gemini'
         ? 'تنظیمات در مرورگر ذخیره شد.'
         : `کلید ${selectedProviderMeta?.label || ''} با موفقیت در مرورگر ذخیره شد.`
     );
+    if (ghErr) {
+      setTestResult({ ok: false, text: `کلید هوش مصنوعی بررسی شد، اما ${ghErr}` });
+    } else if (ok) {
+      setTestResult(null);
+    }
   };
 
   const handleClearActiveKey = () => {
@@ -404,10 +401,7 @@ export function SettingsView({
             {PROVIDER_OPTIONS.map((opt) => {
               const active = activeCardId === opt.id;
               const isServerReady = opt.id === 'server_gemini' && hasServerGeminiKey;
-              const savedForThis =
-                opt.provider === 'custom'
-                  ? active && hasSavedKeyForProvider(settings, 'custom')
-                  : hasSavedKeyForProvider(settings, opt.provider);
+              const savedForThis = hasSavedKeyForCard(settings, opt.id);
               const isReady = isServerReady || savedForThis;
 
               return (
@@ -415,34 +409,15 @@ export function SettingsView({
                   key={opt.id}
                   type="button"
                   onClick={() => {
-                    if (opt.provider === 'custom' && opt.baseUrl) {
-                      const switched = switchProviderSettings(settings, 'custom');
-                      const samePreset =
-                        activeCardId === opt.id &&
-                        switched.baseUrl.trim().toLowerCase() === opt.baseUrl.toLowerCase();
-                      const updated = updateActiveProviderFields(switched, {
-                        baseUrl: opt.baseUrl,
-                        model: samePreset && switched.model ? switched.model : opt.defaultModel,
-                        apiKey: samePreset ? switched.apiKey : '',
-                      });
-                      onChangeSettings(updated);
-                      setSavedNotice(null);
-                    } else if (opt.id === 'custom') {
-                      const switched = switchProviderSettings(settings, 'custom');
-                      const isPresetUrl =
-                        activeCardId === 'openrouter' ||
-                        activeCardId === 'deepseek' ||
-                        activeCardId === 'groq';
-                      const updated = isPresetUrl
-                        ? updateActiveProviderFields(switched, { baseUrl: '', model: '' })
-                        : switched;
-                      onChangeSettings(updated);
+                    const next = switchToSettingsCard(settings, opt.id, {
+                      baseUrl: opt.baseUrl,
+                      model: opt.provider === 'server_gemini' ? '' : opt.defaultModel,
+                    });
+                    onChangeSettings(next);
+                    if (opt.id === 'custom') {
                       setShowAdvanced(true);
-                      setSavedNotice(null);
-                    } else {
-                      onChangeSettings(switchProviderSettings(settings, opt.provider));
-                      setSavedNotice(null);
                     }
+                    setSavedNotice(null);
                     setTestResult(null);
                   }}
                   className={`flex flex-col items-start gap-1 rounded-xl border px-3 py-2.5 text-right transition-colors cursor-pointer min-h-[54px] ${
@@ -549,7 +524,11 @@ export function SettingsView({
                     dir="ltr"
                     type={showApiKey ? 'text' : 'password'}
                     autoComplete="off"
+                    autoCapitalize="none"
+                    autoCorrect="off"
                     spellCheck={false}
+                    data-lpignore="true"
+                    data-1p-ignore="true"
                     value={settings.apiKey}
                     onChange={(e) => {
                       onChangeSettings(
@@ -557,6 +536,15 @@ export function SettingsView({
                       );
                       setTestResult(null);
                       setSavedNotice(null);
+                    }}
+                    onBlur={(e) => {
+                      const cleaned = sanitizeApiKey(e.target.value);
+                      if (cleaned !== e.target.value) {
+                        onChangeSettings(
+                          updateActiveProviderFields(settings, { apiKey: cleaned })
+                        );
+                        flashSaved('کاراکترهای اضافه کلید خودکار پاک شد.');
+                      }
                     }}
                     onPaste={(e) => {
                       const pasted = e.clipboardData.getData('text');
@@ -566,7 +554,7 @@ export function SettingsView({
                         onChangeSettings(
                           updateActiveProviderFields(settings, { apiKey: cleaned })
                         );
-                        flashSaved('فاصله یا گیومه اضافه کلید خودکار پاک شد.');
+                        flashSaved('فاصله، پیشوند یا گیومه اضافه کلید خودکار پاک شد.');
                       }
                     }}
                     placeholder={selectedProviderMeta?.keyPlaceholder || 'Paste your API key here...'}
@@ -616,11 +604,14 @@ export function SettingsView({
                       type="button"
                       onClick={() => {
                         const movedKey = sanitizeApiKey(settings.apiKey);
+                        const targetCard: SettingsCardId =
+                          keyMismatch.suggestedProvider === 'custom'
+                            ? detectCustomSlot(keyMismatch.suggestedBaseUrl)
+                            : keyMismatch.suggestedProvider!;
                         const clearedCurrent = updateActiveProviderFields(settings, { apiKey: '' });
-                        const switched = switchProviderSettings(
-                          clearedCurrent,
-                          keyMismatch.suggestedProvider!
-                        );
+                        const switched = switchToSettingsCard(clearedCurrent, targetCard, {
+                          baseUrl: keyMismatch.suggestedBaseUrl,
+                        });
                         const updated = updateActiveProviderFields(switched, {
                           apiKey: movedKey,
                           baseUrl: keyMismatch.suggestedBaseUrl || switched.baseUrl,
@@ -747,6 +738,10 @@ export function SettingsView({
                     <input
                       id="settings-model-input"
                       dir="ltr"
+                      autoComplete="off"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
                       value={settings.model}
                       onChange={(e) =>
                         onChangeSettings(
@@ -776,6 +771,12 @@ export function SettingsView({
                       <input
                         id="settings-baseurl-input"
                         dir="ltr"
+                        type="text"
+                        inputMode="url"
+                        autoComplete="off"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
                         value={settings.baseUrl}
                         onChange={(e) =>
                           onChangeSettings(
@@ -838,11 +839,31 @@ export function SettingsView({
                       dir="ltr"
                       type={showGithubToken ? 'text' : 'password'}
                       autoComplete="off"
+                      autoCapitalize="none"
+                      autoCorrect="off"
                       spellCheck={false}
+                      data-lpignore="true"
+                      data-1p-ignore="true"
                       value={settings.githubToken}
                       onChange={(e) =>
                         onChangeSettings({ ...settings, githubToken: e.target.value })
                       }
+                      onBlur={(e) => {
+                        const cleaned = sanitizeApiKey(e.target.value);
+                        if (cleaned !== e.target.value) {
+                          onChangeSettings({ ...settings, githubToken: cleaned });
+                          flashSaved('کاراکترهای اضافه توکن گیت‌هاب خودکار پاک شد.');
+                        }
+                      }}
+                      onPaste={(e) => {
+                        const pasted = e.clipboardData.getData('text');
+                        const cleaned = sanitizeApiKey(pasted);
+                        if (cleaned !== pasted) {
+                          e.preventDefault();
+                          onChangeSettings({ ...settings, githubToken: cleaned });
+                          flashSaved('فاصله یا پیشوند اضافه توکن گیت‌هاب خودکار پاک شد.');
+                        }
+                      }}
                       placeholder="ghp_... یا github_pat_..."
                       className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 pl-10 pr-3 py-2 text-xs font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     />

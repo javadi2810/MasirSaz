@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { X } from 'lucide-react';
+import { normalizeGitHubRepoUrl } from '@/lib/githubUrl';
 
 interface NewProjectModalProps {
   open: boolean;
@@ -19,7 +20,7 @@ export function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProp
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
-    onCreate(name.trim(), repoUrl.trim(), ideas.trim());
+    onCreate(name.trim(), normalizeGitHubRepoUrl(repoUrl), ideas.trim());
     setName('');
     setRepoUrl('');
     setIdeas('');
@@ -64,9 +65,23 @@ export function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProp
             </label>
             <input
               dir="ltr"
+              type="text"
+              inputMode="url"
+              autoCapitalize="none"
+              autoCorrect="off"
+              autoComplete="off"
+              spellCheck={false}
               value={repoUrl}
               onChange={(e) => setRepoUrl(e.target.value)}
-              placeholder="https://github.com/owner/repo.git"
+              onPaste={(e) => {
+                const pasted = e.clipboardData.getData('text');
+                const normalized = normalizeGitHubRepoUrl(pasted);
+                if (normalized && normalized !== pasted) {
+                  e.preventDefault();
+                  setRepoUrl(normalized);
+                }
+              }}
+              placeholder="https://github.com/owner/repo یا owner/repo"
               className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3.5 py-2.5 text-xs font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
           </div>

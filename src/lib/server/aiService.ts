@@ -1,4 +1,5 @@
 import { GoogleGenAI } from '@google/genai';
+import { sanitizeApiKey } from '@/lib/aiKeyConfig';
 
 export type AIProvider = 'server_gemini' | 'gemini' | 'openai' | 'anthropic' | 'custom';
 
@@ -147,11 +148,13 @@ export function extractAIConfigFromRequest(
     : 'server_gemini';
 
   const apiKeyHeader = headers['x-ai-api-key'];
-  const apiKey = Array.isArray(apiKeyHeader)
-    ? apiKeyHeader[0]?.trim()
+  const rawApiKey = Array.isArray(apiKeyHeader)
+    ? apiKeyHeader[0]
     : typeof apiKeyHeader === 'string'
-    ? apiKeyHeader.trim()
+    ? apiKeyHeader
     : undefined;
+  const cleanedApiKey = rawApiKey ? sanitizeApiKey(rawApiKey) : '';
+  const apiKey = cleanedApiKey || undefined;
 
   const model = typeof bodyConfig?.model === 'string' ? bodyConfig.model.trim() : undefined;
   const baseUrl = typeof bodyConfig?.baseUrl === 'string' ? bodyConfig.baseUrl.trim() : undefined;

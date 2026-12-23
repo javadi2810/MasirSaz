@@ -3,19 +3,24 @@ import assert from 'node:assert/strict';
 import {
   applyGuidePreset,
   detectKeyMismatch,
+  hasSavedKeyForCard,
   hasSavedKeyForProvider,
   maskApiKey,
   normalizeAISettings,
   sanitizeApiKey,
   switchProviderSettings,
+  switchToSettingsCard,
   updateActiveProviderFields,
   validateHeaderSafeToken,
 } from './aiKeyConfig';
 
-test('sanitizeApiKey trims whitespace, quotes, newlines, and zero-width chars', () => {
+test('sanitizeApiKey trims whitespace, quotes, newlines, zero-width chars, Bearer and env prefixes', () => {
   assert.equal(sanitizeApiKey('  "AIzaSyTest123\u200c\n"  '), 'AIzaSyTest123');
   assert.equal(sanitizeApiKey(" 'sk-proj-abc' "), 'sk-proj-abc');
   assert.equal(sanitizeApiKey('\ufeffgsk_xyz\r\n'), 'gsk_xyz');
+  assert.equal(sanitizeApiKey('Bearer sk-or-v1-abc123'), 'sk-or-v1-abc123');
+  assert.equal(sanitizeApiKey('Authorization: Bearer sk-proj-999'), 'sk-proj-999');
+  assert.equal(sanitizeApiKey('GEMINI_API_KEY="AIzaSyEnvKey123"'), 'AIzaSyEnvKey123');
 });
 
 test('validateHeaderSafeToken catches spaces and non-ASCII characters', () => {
@@ -80,6 +85,59 @@ test('switchProviderSettings keeps separate API keys per provider without leakin
   assert.equal(settings.model, 'gpt-4o-mini');
 });
 
+test('switchToSettingsCard preserves independent keys for OpenRouter, DeepSeek, Groq, and Gemini', () => {
+  let settings = normalizeAISettings({ provider: 'server_gemini' });
+
+  settings = switchToSettingsCard(settings, 'openrouter', {
+    baseUrl: 'https://openrouter.ai/api/v1',
+    model: 'google/gemini-2.0-flash-exp:free',
+  });
+  settings = updateActiveProviderFields(settings, { apiKey: 'sk-or-v1-key1' });
+
+  settings = switchToSettingsCard(settings, 'deepseek', {
+    baseUrl: 'https://api.deepseek.com/v1',
+    model: 'deepseek-chat',
+  });
+  assert.equal(settings.apiKey, '');
+  settings = updateActiveProviderFields(settings, { apiKey: 'sk-deepseek-key2' });
+
+  settings = switchToSettingsCard(settings, 'groq', {
+    baseUrl: 'https://api.groq.com/openai/v1',
+    model: 'llama-3.3-70b-versatile',
+  });
+  assert.equal(settings.apiKey, '');
+  settings = updateActiveProviderFields(settings, { apiKey: 'gsk_groq_key3' });
+
+  settings = switchToSettingsCard(settings, 'gemini', {
+    model: 'gemini-3.5-flash-lite',
+  });
+  settings = updateActiveProviderFields(settings, { apiKey: 'AIzaGeminiKey4' });
+
+  assert.equal(hasSavedKeyForCard(settings, 'openrouter'), true);
+  assert.equal(hasSavedKeyForCard(settings, 'deepseek'), true);
+  assert.equal(hasSavedKeyForCard(settings, 'groq'), true);
+  assert.equal(hasSavedKeyForCard(settings, 'gemini'), true);
+
+  settings = switchToSettingsCard(settings, 'openrouter', {
+    baseUrl: 'https://openrouter.ai/api/v1',
+    model: 'google/gemini-2.0-flash-exp:free',
+  });
+  assert.equal(settings.apiKey, 'sk-or-v1-key1');
+  assert.equal(settings.baseUrl, 'https://openrouter.ai/api/v1');
+
+  settings = switchToSettingsCard(settings, 'deepseek', {
+    baseUrl: 'https://api.deepseek.com/v1',
+    model: 'deepseek-chat',
+  });
+  assert.equal(settings.apiKey, 'sk-deepseek-key2');
+
+  settings = switchToSettingsCard(settings, 'groq', {
+    baseUrl: 'https://api.groq.com/openai/v1',
+    model: 'llama-3.3-70b-versatile',
+  });
+  assert.equal(settings.apiKey, 'gsk_groq_key3');
+});
+
 test('normalizeAISettings migrates legacy flat settings into providerConfigs', () => {
   const migrated = normalizeAISettings({
     provider: 'openai',
@@ -94,21 +152,32 @@ test('normalizeAISettings migrates legacy flat settings into providerConfigs', (
   assert.equal(migrated.githubToken, 'ghp_abc');
 });
 
-test('applyGuidePreset fills provider, baseUrl, and model while preserving existing key', () => {
+test('applyGuidePreset fills provider, baseUrl, and model while preserving existing slot key and isolating other slots', () => {
   let settings = normalizeAISettings({ provider: 'server_gemini' });
-  settings = switchProviderSettings(settings, 'custom');
+  settings = switchToSettingsCard(settings, 'openrouter', {
+    baseUrl: 'https://openrouter.ai/api/v1',
+  });
   settings = updateActiveProviderFields(settings, { apiKey: 'sk-or-v1-existing' });
-  settings = switchProviderSettings(settings, 'gemini');
+  settings = switchToSettingsCard(settings, 'gemini');
 
-  const applied = applyGuidePreset(settings, {
+  const appliedOpenRouter = applyGuidePreset(settings, {
     provider: 'custom',
     baseUrl: 'https://openrouter.ai/api/v1',
     model: 'google/gemini-2.0-flash-exp:free',
   });
-  assert.equal(applied.provider, 'custom');
-  assert.equal(applied.baseUrl, 'https://openrouter.ai/api/v1');
-  assert.equal(applied.model, 'google/gemini-2.0-flash-exp:free');
-  assert.equal(applied.apiKey, 'sk-or-v1-existing');
+  assert.equal(appliedOpenRouter.provider, 'custom');
+  assert.equal(appliedOpenRouter.baseUrl, 'https://openrouter.ai/api/v1');
+  assert.equal(appliedOpenRouter.model, 'google/gemini-2.0-flash-exp:free');
+  assert.equal(appliedOpenRouter.apiKey, 'sk-or-v1-existing');
+
+  const appliedDeepSeek = applyGuidePreset(appliedOpenRouter, {
+    provider: 'custom',
+    baseUrl: 'https://api.deepseek.com/v1',
+    model: 'deepseek-chat',
+  });
+  assert.equal(appliedDeepSeek.baseUrl, 'https://api.deepseek.com/v1');
+  assert.equal(appliedDeepSeek.apiKey, '');
+  assert.equal(hasSavedKeyForCard(appliedDeepSeek, 'openrouter'), true);
 });
 
 test('maskApiKey obscures middle characters safely', () => {

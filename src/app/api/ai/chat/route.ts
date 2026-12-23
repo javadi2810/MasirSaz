@@ -3,9 +3,12 @@ import { buildRepoContext } from '@/lib/server/gitService';
 import { extractAIConfigFromRequest, runAIText, type ChatMessageInput } from '@/lib/server/aiService';
 import { headersToRecord, jsonError } from '@/lib/server/http';
 import {
+  formatBackendAnalysisContext,
+  formatFullGoalsContext,
   formatFullIdeasContext,
   formatFullReviewContext,
   formatFullRoadmapContext,
+  formatProjectProgressSnapshot,
   formatSyncReportContext,
 } from '@/lib/server/projectContext';
 
@@ -17,8 +20,10 @@ export async function POST(req: NextRequest) {
     const config = extractAIConfigFromRequest(headersToRecord(req.headers), body?.aiConfig);
     const projectName = String(body?.projectName || 'پروژه').slice(0, 120);
     const ideas = String(body?.ideas || '').slice(0, 12000);
+    const goals = Array.isArray(body?.goals) ? body.goals.slice(0, 40) : [];
     const ideaItems = Array.isArray(body?.ideaItems) ? body.ideaItems.slice(0, 100) : [];
     const review = body?.review || null;
+    const repoMeta = body?.repoMeta || undefined;
     const lastSyncReport = body?.lastSyncReport || null;
     const repoId = typeof body?.repoId === 'string' ? body.repoId : undefined;
     const roadmap = body?.roadmap || null;
@@ -38,24 +43,45 @@ export async function POST(req: NextRequest) {
         latestUserText,
         ...history.slice(-4).map((m) => String(m.content || '').slice(0, 400)),
       ].join(' '),
-      deep: true,
+      deep: Boolean(repoId),
       provider: config.provider,
       autoSync: false,
     });
 
+    const fullGoals = formatFullGoalsContext(goals);
+    const progressSnapshot = formatProjectProgressSnapshot({
+      repoId,
+      goals,
+      ideaItems,
+      roadmap,
+      review,
+      repoMeta,
+    });
     const fullRoadmap = formatFullRoadmapContext(roadmap);
     const fullIdeas = formatFullIdeasContext(ideaItems);
     const fullReview = formatFullReviewContext(review);
+    const backendSummary =
+      review && typeof review === 'object'
+        ? formatBackendAnalysisContext((review as { backendAnalysis?: unknown }).backendAnalysis)
+        : '';
     const syncNote = formatSyncReportContext(lastSyncReport);
 
     const systemInstruction = `تو یک هم‌فکر، معمار نرم‌افزار ارشد و مشاور محصول صمیمی و صادق برای پروژه «${projectName}» هستی.
-تو به آخرین نسخه ریپازیتوری کلون‌شده کاربر (درخت کامل فایل‌ها و سورس فایل‌های اصلی/مرتبط)، نقشه راه کامل با همه توضیحات و معیارها، لیست کامل ایده‌ها با جزئیاتشان، و نتیجه کامل نقد، ایرادات و ممیزی نهایی پروژه دسترسی داری.
+تو **دسترسی کامل به کل وضعیت پروژه** داری: اهداف اصلی کاربر، نقشه راه کامل و این‌که الان دقیقاً در چه مرحله‌ای هستیم و چه مسیرهایی قبلاً طی شده، لیست کامل ایده‌ها، نتیجه نقد/ایرادات/بک‌اند، و اگر ریپازیتوری کلون شده باشد آخرین نسخه کد واقعی آن.
+${!repoId ? 'این پروژه فعلاً از صفر و بدون ریپازیتوری گیت‌هاب شروع شده است؛ پس به کاربر قدم‌به‌قدم در ساخت کامل وب‌سایت از روز صفر (معماری، بک‌اند، فرانت‌اند، دیتابیس، استقرار) کمک کن و هر زمان خواست پرامپت دقیق ساخت هر بخش را بنویس.' : ''}
 
 قوانین پاسخ:
 1. همیشه به فارسی روان، دقیق و بی‌تعارف جواب بده.
-2. هر وقت درباره ساختار کد یا فایل‌ها صحبت می‌کنی، فقط به فایل‌ها و شواهد واقعی که در زمینه ریپازیتوری آمده استناد کن و چیزی از خودت اختراع نکن. اگر فایلی فقط در درخت بود و محتوایش بارگذاری نشده یا بریده شده بود، صادقانه اعلام کن.
-3. اگر کاربر خواست تغییری در نقشه راه یا ایده‌ها بدهد، واضح بگو چه تغییری پیشنهاد می‌کنی و یادآوری کن می‌تواند از دکمه «به‌روزرسانی نقشه راه» یا «بررسی پیشرفت بعد از Pull» استفاده کند.
-4. اگر کاربر در مورد پیاده‌سازی یک ویژگی یا رفع یک ایراد پرسید، علاوه بر توضیح کوتاه، یک پرامپت دقیق یا پیام کامیت پیشنهادی هم بنویس.
+2. همیشه حواست به «وضعیت فعلی پروژه و مسیری که تا الان رفته شده» باشد؛ دقیق بگو الان کجاییم، چه کارهایی انجام شده، و بهترین قدم بعدی چیست.
+3. هر وقت درباره ساختار کد یا فایل‌ها صحبت می‌کنی، فقط به فایل‌ها و شواهد واقعی که در زمینه ریپازیتوری آمده استناد کن و چیزی اختراع نکن.
+4. اگر کاربر خواست تغییری در اهداف، نقشه راه یا ایده‌ها بدهد، واضح پیشنهادت را بگو و یادآوری کن می‌تواند از دکمه «ویرایش هدف» یا «به‌روزرسانی نقشه راه» استفاده کند.
+5. هر وقت کاربر در مورد پیاده‌سازی یک بخش، ساخت از صفر، اتصال بک‌اند یا رفع یک ایراد پرسید، یک پرامپت دقیق و کامل آماده کپی و یک پیام کامیت پیشنهادی هم بنویس.
+
+خلاصه لحظه‌ای وضعیت پروژه (الان کجاییم و چه راه‌هایی رفته شده):
+${progressSnapshot}
+
+اهداف اصلی پروژه (اولویت اول تصمیم‌ها):
+${fullGoals}
 
 یادداشت و استراتژی کلی کاربر:
 ${ideas || 'ثبت نشده'}
@@ -65,6 +91,7 @@ ${fullIdeas}
 
 وضعیت کامل نقد، ایرادات و ممیزی نهایی:
 ${fullReview}
+${backendSummary ? `\n${backendSummary}` : ''}
 ${syncNote ? `\n${syncNote}` : ''}
 
 نقشه راه کامل پروژه:

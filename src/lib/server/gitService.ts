@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
+import { parseGitHubRepoUrl } from '@/lib/githubUrl';
 
 const execFileAsync = promisify(execFile);
 
@@ -31,6 +32,13 @@ const TEXT_EXTENSIONS = new Set([
   '.swift', '.php', '.rb', '.vue', '.svelte', '.astro', '.graphql', '.gql', '.proto',
 ]);
 
+export type CommitFileChangeStatus = 'added' | 'modified' | 'deleted' | 'renamed';
+
+export interface CommitChangedFile {
+  path: string;
+  status: CommitFileChangeStatus;
+}
+
 export interface RepoSummary {
   id: string;
   url: string;
@@ -41,6 +49,7 @@ export interface RepoSummary {
   fileCount: number;
   lastCommit: string;
   commits: Array<{ hash: string; date: string; message: string }>;
+  latestCommitFiles?: CommitChangedFile[];
 }
 
 export interface TreeEntry {
@@ -48,10 +57,9 @@ export interface TreeEntry {
   name: string;
   type: 'file' | 'dir';
   size?: number;
+  changeStatus?: CommitFileChangeStatus;
 }
 
-const GITHUB_URL_REGEX =
-  /^https:\/\/github\.com\/([A-Za-z0-9_.-]{1,100})\/([A-Za-z0-9_.-]{1,100}?)(?:\.git)?\/?$/;
 
 export function parseAndValidateGitHubUrl(rawUrl: string): {
   url: string;
@@ -59,19 +67,13 @@ export function parseAndValidateGitHubUrl(rawUrl: string): {
   repo: string;
   id: string;
 } {
-  const trimmed = String(rawUrl || '').trim();
-  const match = GITHUB_URL_REGEX.exec(trimmed);
-  if (!match) {
+  const parsed = parseGitHubRepoUrl(rawUrl);
+  if (!parsed) {
     throw new Error(
-      'آدرس ریپازیتوری نامعتبر است. فقط لینک‌های استاندارد HTTPS گیت‌هاب مثل https://github.com/owner/repo.git مجاز هستند.'
+      'آدرس ریپازیتوری نامعتبر است. مثلاً https://github.com/owner/repo یا owner/repo را وارد کنید.'
     );
   }
-  const owner = match[1];
-  const repo = match[2];
-  if (owner === '.' || owner === '..' || repo === '.' || repo === '..') {
-    throw new Error('نام مالک یا ریپازیتوری مجاز نیست.');
-  }
-  const normalizedUrl = `https://github.com/${owner}/${repo}.git`;
+  const { url: normalizedUrl, owner, repo } = parsed;
   const id = `${owner}__${repo}`
     .toLowerCase()
     .replace(/[^a-z0-9_-]+/g, '_')
@@ -135,6 +137,56 @@ function buildGitEnv(githubToken?: string): NodeJS.ProcessEnv {
   return env;
 }
 
+function formatGitError(err: unknown, context: 'clone' | 'pull' | 'check'): Error {
+  const e = err as { stderr?: string; stdout?: string; message?: string; killed?: boolean; code?: string };
+  const raw = [e?.stderr, e?.stdout, e?.message].filter(Boolean).join('\n').toLowerCase();
+
+  if (e?.killed || raw.includes('timed out') || raw.includes('etimedout')) {
+    return new Error(
+      context === 'clone'
+        ? 'کلون کردن ریپازیتوری بیش از حد طول کشید. اینترنت یا حجم مخزن را بررسی کنید و دوباره تلاش کنید.'
+        : 'ارتباط با گیت‌هاب بیش از حد طول کشید. لطفاً دوباره امتحان کنید.'
+    );
+  }
+  if (
+    raw.includes('repository not found') ||
+    raw.includes('could not read username') ||
+    raw.includes('authentication failed') ||
+    raw.includes('invalid username or password') ||
+    raw.includes('returned error: 401') ||
+    raw.includes('returned error: 403') ||
+    raw.includes('permission denied')
+  ) {
+    return new Error(
+      'دسترسی به ریپازیتوری رد شد یا مخزن پیدا نشد. اگر ریپازیتوری خصوصی (Private) است، یک توکن فقط‌خواندنی گیت‌هاب در بخش تنظیمات وارد کنید. اگر عمومی است، نام مالک و ریپازیتوری را چک کنید.'
+    );
+  }
+  if (
+    raw.includes('could not resolve host') ||
+    raw.includes('failed to connect') ||
+    raw.includes('network is unreachable') ||
+    raw.includes('connection reset') ||
+    raw.includes('unable to access')
+  ) {
+    return new Error(
+      'امکان اتصال سرور به گیت‌هاب وجود نداشت. لطفاً چند لحظه بعد دوباره تلاش کنید.'
+    );
+  }
+  if (raw.includes('not found') && context === 'check') {
+    return new Error('ریپازیتوری روی گیت‌هاب پیدا نشد.');
+  }
+  if (e?.code === 'ENOENT' || raw.includes('spawn git enoent')) {
+    return new Error('ابزار git روی سرور در دسترس نیست.');
+  }
+  return new Error(
+    context === 'clone'
+      ? 'خطا در کلون کردن ریپازیتوری از گیت‌هاب. آدرس مخزن و دسترسی آن را بررسی کنید.'
+      : context === 'pull'
+      ? 'خطا در دریافت تغییرات جدید از گیت‌هاب.'
+      : 'خطا در بررسی وضعیت گیت‌هاب.'
+  );
+}
+
 async function runReadOnlyGit(
   args: string[],
   opts: { cwd?: string; githubToken?: string; timeoutMs?: number } = {}
@@ -143,10 +195,50 @@ async function runReadOnlyGit(
     cwd: opts.cwd,
     env: buildGitEnv(opts.githubToken),
     shell: false,
-    timeout: opts.timeoutMs ?? 45_000,
-    maxBuffer: 4 * 1024 * 1024,
+    timeout: opts.timeoutMs ?? 60_000,
+    maxBuffer: 8 * 1024 * 1024,
   });
   return String(stdout || '').trim();
+}
+
+async function pullOrResetReadOnlyClone(repoDir: string, githubToken?: string): Promise<void> {
+  try {
+    await runReadOnlyGit(['pull', '--ff-only', '--no-edit'], {
+      cwd: repoDir,
+      githubToken,
+    });
+  } catch (err) {
+    const raw = [
+      (err as { stderr?: string })?.stderr,
+      (err as { message?: string })?.message,
+    ]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase();
+
+    // If history diverged / force-pushed on remote, re-sync this read-only server mirror cleanly
+    if (
+      raw.includes('not possible to fast-forward') ||
+      raw.includes('divergent branches') ||
+      raw.includes('fatal: refusing to merge unrelated') ||
+      raw.includes('couldn\'t find remote ref')
+    ) {
+      const branch = await runReadOnlyGit(['rev-parse', '--abbrev-ref', 'HEAD'], {
+        cwd: repoDir,
+        timeoutMs: 8_000,
+      }).catch(() => 'HEAD');
+      await runReadOnlyGit(['fetch', '--depth', '20', 'origin', branch === 'HEAD' ? 'HEAD' : branch], {
+        cwd: repoDir,
+        githubToken,
+      });
+      await runReadOnlyGit(['reset', '--hard', 'FETCH_HEAD'], {
+        cwd: repoDir,
+        timeoutMs: 15_000,
+      });
+      return;
+    }
+    throw err;
+  }
 }
 
 export async function cloneOrPullRepo(
@@ -168,17 +260,24 @@ export async function cloneOrPullRepo(
   let action: 'cloned' | 'pulled' = 'cloned';
   if (exists) {
     action = 'pulled';
-    await runReadOnlyGit(['pull', '--ff-only', '--no-edit'], {
-      cwd: repoDir,
-      githubToken,
-    });
+    try {
+      await pullOrResetReadOnlyClone(repoDir, githubToken);
+    } catch (err) {
+      throw formatGitError(err, 'pull');
+    }
   } else {
     // Ensure clean target dir before cloning
     await fs.rm(repoDir, { recursive: true, force: true });
-    await runReadOnlyGit(
-      ['clone', '--depth', '20', '--single-branch', '--', parsed.url, repoDir],
-      { githubToken }
-    );
+    try {
+      await runReadOnlyGit(
+        ['clone', '--depth', '20', '--single-branch', '--', parsed.url, repoDir],
+        { githubToken, timeoutMs: 75_000 }
+      );
+    } catch (err) {
+      // Remove any broken partial folder so retry starts cleanly
+      await fs.rm(repoDir, { recursive: true, force: true }).catch(() => {});
+      throw formatGitError(err, 'clone');
+    }
   }
 
   const summary = await buildRepoSummary(parsed.id, parsed.url, parsed.owner, parsed.repo);
@@ -221,10 +320,11 @@ export async function pullExistingRepo(
   // Validate stored URL before calling pull
   parseAndValidateGitHubUrl(meta.url);
 
-  await runReadOnlyGit(['pull', '--ff-only', '--no-edit'], {
-    cwd: repoDir,
-    githubToken,
-  });
+  try {
+    await pullOrResetReadOnlyClone(repoDir, githubToken);
+  } catch (err) {
+    throw formatGitError(err, 'pull');
+  }
 
   const summary = await buildRepoSummary(meta.id, meta.url, meta.owner, meta.repo);
   await fs.writeFile(
@@ -282,14 +382,19 @@ export async function checkRepoRemoteUpdates(
     timeoutMs: 8_000,
   });
 
-  const remoteRaw = await runReadOnlyGit(
-    ['ls-remote', '--heads', 'origin', branch],
-    {
-      cwd: repoDir,
-      githubToken,
-      timeoutMs: 12_000,
-    }
-  );
+  let remoteRaw: string;
+  try {
+    remoteRaw = await runReadOnlyGit(
+      ['ls-remote', '--heads', 'origin', branch],
+      {
+        cwd: repoDir,
+        githubToken,
+        timeoutMs: 12_000,
+      }
+    );
+  } catch (err) {
+    throw formatGitError(err, 'check');
+  }
 
   let remoteHash: string | null = null;
   const firstLine = remoteRaw.split('\n').map((l) => l.trim()).find(Boolean);
@@ -417,6 +522,79 @@ export async function readRepoFile(
   }
 }
 
+export async function getLatestCommitChanges(
+  repoId: string
+): Promise<{ commitHash?: string; files: CommitChangedFile[] }> {
+  const repoDir = resolveSafeRepoDir(repoId);
+  const commitHash = await runReadOnlyGit(['rev-parse', '--short', 'HEAD'], {
+    cwd: repoDir,
+    timeoutMs: 8_000,
+  }).catch(() => undefined);
+
+  if (!commitHash) {
+    return { files: [] };
+  }
+
+  const hasParent = await runReadOnlyGit(['rev-parse', '--verify', '--quiet', 'HEAD~1'], {
+    cwd: repoDir,
+    timeoutMs: 6_000,
+  })
+    .then(() => true)
+    .catch(() => false);
+
+  const args = hasParent
+    ? ['-c', 'core.quotepath=false', 'diff-tree', '--no-commit-id', '--name-status', '-r', '-m', '--first-parent', 'HEAD']
+    : ['-c', 'core.quotepath=false', 'diff-tree', '--no-commit-id', '--name-status', '-r', '--root', 'HEAD'];
+
+  const raw = await runReadOnlyGit(args, {
+    cwd: repoDir,
+    timeoutMs: 12_000,
+  }).catch(() => '');
+
+  const seen = new Map<string, CommitFileChangeStatus>();
+  for (const line of raw.split('\n')) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    const parts = trimmed.split('\t');
+    const rawStatus = (parts[0] || '').trim().toUpperCase();
+    let status: CommitFileChangeStatus;
+    let filePath = '';
+
+    if (rawStatus.startsWith('R') || rawStatus.startsWith('C')) {
+      status = 'renamed';
+      filePath = (parts[2] || parts[1] || '').trim();
+    } else if (rawStatus.startsWith('A')) {
+      status = 'added';
+      filePath = (parts[1] || '').trim();
+    } else if (rawStatus.startsWith('D')) {
+      status = 'deleted';
+      filePath = (parts[1] || '').trim();
+    } else {
+      status = 'modified';
+      filePath = (parts[1] || '').trim();
+    }
+
+    const normalized = filePath.replace(/\\/g, '/').replace(/^\/+/, '');
+    if (!normalized || normalized === '.masirsaz-meta.json' || normalized.startsWith('.git/')) {
+      continue;
+    }
+    seen.set(normalized, status);
+  }
+
+  const order: Record<CommitFileChangeStatus, number> = {
+    modified: 0,
+    added: 1,
+    renamed: 2,
+    deleted: 3,
+  };
+
+  const files: CommitChangedFile[] = [...seen.entries()]
+    .map(([filePath, status]) => ({ path: filePath, status }))
+    .sort((a, b) => order[a.status] - order[b.status] || a.path.localeCompare(b.path));
+
+  return { commitHash, files };
+}
+
 async function buildRepoSummary(
   id: string,
   url: string,
@@ -441,7 +619,10 @@ async function buildRepoSummary(
       return { hash, date, message: msgParts.join('||').trim() };
     });
 
-  const tree = await getRepoTree(id, 5000).catch(() => []);
+  const [tree, latestChanges] = await Promise.all([
+    getRepoTree(id, 5000).catch(() => []),
+    getLatestCommitChanges(id).catch(() => ({ files: [] as CommitChangedFile[] })),
+  ]);
   const fileCount = tree.filter((t) => t.type === 'file').length;
 
   return {
@@ -454,6 +635,7 @@ async function buildRepoSummary(
     fileCount,
     lastCommit: commits[0] ? `${commits[0].hash} — ${commits[0].message}` : 'بدون کامیت',
     commits,
+    latestCommitFiles: latestChanges.files.slice(0, 120),
   };
 }
 

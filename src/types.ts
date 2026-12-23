@@ -6,6 +6,8 @@ export interface ProviderKeyConfig {
   baseUrl: string;
 }
 
+export type CustomPresetSlot = 'openrouter' | 'deepseek' | 'groq' | 'custom';
+
 export interface AISettings {
   provider: AIProvider;
   model: string;
@@ -13,12 +15,20 @@ export interface AISettings {
   apiKey: string;
   githubToken: string;
   providerConfigs?: Partial<Record<Exclude<AIProvider, 'server_gemini'>, ProviderKeyConfig>>;
+  customPresetConfigs?: Partial<Record<CustomPresetSlot, ProviderKeyConfig>>;
 }
 
 export interface RepoCommit {
   hash: string;
   date: string;
   message: string;
+}
+
+export type CommitFileChangeStatus = 'added' | 'modified' | 'deleted' | 'renamed';
+
+export interface CommitChangedFile {
+  path: string;
+  status: CommitFileChangeStatus;
 }
 
 export interface RepoSummary {
@@ -31,6 +41,7 @@ export interface RepoSummary {
   fileCount: number;
   lastCommit: string;
   commits: RepoCommit[];
+  latestCommitFiles?: CommitChangedFile[];
 }
 
 export interface TreeEntry {
@@ -38,6 +49,7 @@ export interface TreeEntry {
   name: string;
   type: 'file' | 'dir';
   size?: number;
+  changeStatus?: CommitFileChangeStatus;
 }
 
 export interface ChatAttachment {
@@ -61,6 +73,16 @@ export interface ChatMessage {
 
 export type PriorityLevel = 'critical' | 'high' | 'medium' | 'low';
 
+export interface GoalItem {
+  id: string;
+  title: string;
+  description: string;
+  priority: PriorityLevel;
+  done: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface StageItem {
   id: string;
   title: string;
@@ -75,6 +97,7 @@ export interface StageItem {
   autoNote?: string;
   relatedIdeaIds?: string[];
   relatedIdeaNumbers?: number[];
+  relatedGoalIds?: string[];
   chatHistory?: ChatMessage[];
 }
 
@@ -101,6 +124,10 @@ export interface IdeaItem {
   description: string;
   priority: PriorityLevel;
   status: IdeaStatus;
+  prompt?: string;
+  targetFiles?: string[];
+  commitMessage?: string;
+  chatHistory?: ChatMessage[];
   autoChecked?: boolean;
   autoNote?: string;
   createdAt: string;
@@ -120,6 +147,9 @@ export interface IdeaEvaluation {
     title: string;
     description: string;
     priority: PriorityLevel;
+    prompt?: string;
+    targetFiles?: string[];
+    commitMessage?: string;
   } | null;
 }
 
@@ -251,11 +281,102 @@ export interface MonetizationAnalysis {
   referencedFiles?: string[];
 }
 
+export type BackendConnectionStatus = 'connected' | 'partial' | 'disconnected';
+
+export type BackendPartKind =
+  | 'api_route'
+  | 'database'
+  | 'service'
+  | 'auth'
+  | 'middleware'
+  | 'config'
+  | 'storage';
+
+export interface BackendDetectedEndpoint {
+  method: string;
+  path: string;
+  filePath: string;
+  calledBy: string[];
+}
+
+export interface BackendDetectedPart {
+  id: string;
+  kind: BackendPartKind;
+  label: string;
+  filePath: string;
+  summary: string;
+  methods?: string[];
+  connectedFrontends: string[];
+}
+
+export interface BackendScanFrontendFile {
+  filePath: string;
+  calledEndpoints: string[];
+  usesLocalStorage: boolean;
+  usesExternalBackend: boolean;
+  status: BackendConnectionStatus;
+}
+
+export interface BackendScanSnapshot {
+  stack: string[];
+  hasDatabase: boolean;
+  hasAuth: boolean;
+  hasApiRoutes: boolean;
+  endpoints: BackendDetectedEndpoint[];
+  backendParts: BackendDetectedPart[];
+  frontendFiles: BackendScanFrontendFile[];
+  stats: {
+    endpointCount: number;
+    backendFileCount: number;
+    connectedFrontendCount: number;
+    partialFrontendCount: number;
+    disconnectedFrontendCount: number;
+  };
+  scannedAt: string;
+}
+
+export interface BackendGuideStep {
+  title: string;
+  detail: string;
+  filePath?: string;
+}
+
+export interface BackendSectionMapping {
+  id: string;
+  name: string;
+  status: BackendConnectionStatus;
+  connectionSummary: string;
+  frontendFiles: string[];
+  backendFiles: string[];
+  endpoints: string[];
+  missingBackend: string;
+  priority: PriorityLevel;
+  steps: BackendGuideStep[];
+  prompt: string;
+  commitMessage: string;
+  done: boolean;
+}
+
+export interface BackendAnalysis {
+  summary: string;
+  overallStatus: 'full_backend' | 'hybrid' | 'mostly_frontend';
+  overallStatusLabel: string;
+  stack: string[];
+  detectedEndpoints: BackendDetectedEndpoint[];
+  backendParts: BackendDetectedPart[];
+  sections: BackendSectionMapping[];
+  recommendedNextSteps: string[];
+  analyzedAt: string;
+  commitHash?: string;
+  referencedFiles?: string[];
+}
+
 export interface ProjectReview {
   critique: ProjectCritique | null;
   issues: IssueItem[];
   audit?: ProjectAudit | null;
   monetization?: MonetizationAnalysis | null;
+  backendAnalysis?: BackendAnalysis | null;
   chatHistory?: ChatMessage[];
   monetizationChatHistory?: ChatMessage[];
   lastCheckedCommit?: string;
@@ -307,6 +428,7 @@ export interface ProjectData {
   repoId?: string;
   repoMeta?: RepoSummary;
   ideas: string;
+  goals?: GoalItem[];
   ideaItems?: IdeaItem[];
   roadmap: ProjectRoadmap;
   review?: ProjectReview;

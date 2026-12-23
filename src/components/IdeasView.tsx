@@ -3,15 +3,20 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Check,
+  ChevronDown,
+  ChevronUp,
+  ListPlus,
   Loader2,
   MessageSquare,
   Plus,
   RefreshCw,
+  Save,
   Sparkles,
   Trash2,
 } from 'lucide-react';
 import type {
   AISettings,
+  GoalItem,
   IdeaItem,
   PriorityLevel,
   ProjectData,
@@ -25,7 +30,9 @@ import {
   resolveStageIdeas,
 } from '../lib/storage';
 import { IdeaBrainstormDrawer } from './IdeaBrainstormDrawer';
+import { GoalsPanel } from './GoalsPanel';
 import { SectionHelpButton } from './SectionHelpButton';
+import { CopyButton } from './CopyButton';
 
 interface IdeasViewProps {
   project: ProjectData;
@@ -33,6 +40,7 @@ interface IdeasViewProps {
   syncingAfterPull: boolean;
   onSyncAfterPull: () => void;
   onIdeasChange: (ideas: string) => void;
+  onUpdateGoals: (goals: GoalItem[]) => void;
   onUpdateIdeaItems: (items: IdeaItem[]) => void;
   onRoadmapGenerated: (roadmap: ProjectRoadmap, referencedFiles: string[]) => void;
   onGoToRoadmap: () => void;
@@ -41,6 +49,8 @@ interface IdeasViewProps {
   onJumpToRoadmapByIdea?: (ideaNumber: number) => void;
   linkingIdeas?: boolean;
   onAutoLinkIdeas?: () => void;
+  onOpenIdeaChat?: (idea: IdeaItem) => void;
+  onAddIdeaToRoadmap?: (idea: IdeaItem) => void;
 }
 
 const PRIORITY_LABELS: Record<PriorityLevel, string> = {
@@ -62,6 +72,7 @@ export function IdeasView({
   syncingAfterPull,
   onSyncAfterPull,
   onIdeasChange,
+  onUpdateGoals,
   onUpdateIdeaItems,
   onRoadmapGenerated,
   onGoToRoadmap,
@@ -70,6 +81,8 @@ export function IdeasView({
   onJumpToRoadmapByIdea,
   linkingIdeas = false,
   onAutoLinkIdeas,
+  onOpenIdeaChat,
+  onAddIdeaToRoadmap,
 }: IdeasViewProps) {
   const [loadingMode, setLoadingMode] = useState<'create' | 'update' | null>(null);
   const [error, setError] = useState('');
@@ -79,9 +92,12 @@ export function IdeasView({
   const [newTitle, setNewTitle] = useState('');
   const [newDesc, setNewDesc] = useState('');
   const [newPriority, setNewPriority] = useState<PriorityLevel>('medium');
+  const [openChatAfterAdd, setOpenChatAfterAdd] = useState(false);
   const [ideaFilter, setIdeaFilter] = useState<'all' | 'open' | 'done'>('all');
   const [brainstormOpen, setBrainstormOpen] = useState(false);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
+  const [expandedPromptId, setExpandedPromptId] = useState<string | null>(null);
+  const [inlinePromptDraft, setInlinePromptDraft] = useState('');
 
   const ideaItems = useMemo(
     () => normalizeIdeaNumbers(project.ideaItems || []),
@@ -159,6 +175,28 @@ export function IdeasView({
     setNewTitle('');
     setNewDesc('');
     setNewPriority('medium');
+    if (openChatAfterAdd && onOpenIdeaChat) {
+      onOpenIdeaChat(item);
+    }
+  };
+
+  const handleToggleInlinePrompt = (item: IdeaItem) => {
+    if (expandedPromptId === item.id) {
+      setExpandedPromptId(null);
+      setInlinePromptDraft('');
+      return;
+    }
+    setExpandedPromptId(item.id);
+    setInlinePromptDraft(item.prompt || '');
+  };
+
+  const handleSaveInlinePrompt = (id: string) => {
+    const trimmed = inlinePromptDraft.trim();
+    onUpdateIdeaItems(
+      ideaItems.map((item) => (item.id === id ? { ...item, prompt: trimmed } : item))
+    );
+    setExpandedPromptId(null);
+    setInlinePromptDraft('');
   };
 
   const handleToggleIdeaDone = (id: string) => {
@@ -191,6 +229,7 @@ export function IdeasView({
         settings,
         projectName: project.name,
         ideas: project.ideas,
+        goals: project.goals || [],
         ideaItems,
         repoId: project.repoId,
         mode,
@@ -214,6 +253,7 @@ export function IdeasView({
             prompt: s.prompt || '',
             commitMessage: s.commitMessage || 'feat: update implementation',
             done: Boolean(s.done),
+            relatedGoalIds: Array.isArray(s.relatedGoalIds) ? s.relatedGoalIds : [],
             relatedIdeaIds: Array.isArray(s.relatedIdeaIds) ? s.relatedIdeaIds : [],
             relatedIdeaNumbers: Array.isArray(s.relatedIdeaNumbers) ? s.relatedIdeaNumbers : [],
           })),
@@ -257,25 +297,56 @@ export function IdeasView({
             className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-[11.5px] sm:text-xs font-medium text-white cursor-pointer whitespace-nowrap shrink-0"
           >
             <MessageSquare className="w-3.5 h-3.5" />
-            <span>بررسی ایده جدید با AI</span>
+            <span>ساخت ایده با AI</span>
+          </button>
+          <button
+            type="button"
+            disabled={
+              loadingMode !== null ||
+              (ideaItems.length === 0 &&
+                (project.goals?.length || 0) === 0 &&
+                !project.ideas.trim() &&
+                !project.repoId)
+            }
+            onClick={() => void handleGenerate(hasRoadmapStages ? 'update' : 'create')}
+            className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg bg-slate-900 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white disabled:opacity-50 text-[11.5px] sm:text-xs font-medium text-white dark:text-slate-900 cursor-pointer whitespace-nowrap shrink-0"
+          >
+            {loadingMode !== null ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Sparkles className="w-3.5 h-3.5" />
+            )}
+            <span>{hasRoadmapStages ? 'آپدیت خودکار نقشه' : 'ساخت خودکار نقشه'}</span>
           </button>
           <SectionHelpButton sectionId="ideas_brainstorm" size="sm" />
 
-          <button
-            type="button"
-            disabled={syncingAfterPull || !project.repoId}
-            onClick={onSyncAfterPull}
-            className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 text-[11.5px] sm:text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer whitespace-nowrap shrink-0"
-          >
-            {syncingAfterPull ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <RefreshCw className="w-3.5 h-3.5" />
-            )}
-            <span>تیک خودکار بعد از Pull</span>
-          </button>
+          {project.repoId && (
+            <button
+              type="button"
+              disabled={syncingAfterPull}
+              onClick={onSyncAfterPull}
+              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 text-[11.5px] sm:text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer whitespace-nowrap shrink-0"
+            >
+              {syncingAfterPull ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <RefreshCw className="w-3.5 h-3.5" />
+              )}
+              <span>تیک خودکار بعد از Pull</span>
+            </button>
+          )}
         </div>
       </section>
+
+      {/* Editable Goals panel */}
+      <GoalsPanel
+        goals={project.goals || []}
+        onChangeGoals={onUpdateGoals}
+        hasRepo={Boolean(project.repoId)}
+        hasRoadmap={hasRoadmapStages}
+        generating={loadingMode !== null}
+        onGenerateFromGoals={(mode) => void handleGenerate(mode)}
+      />
 
       {/* Structured backlog creator + list */}
       <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F141F] p-3.5 sm:p-5 space-y-4 sm:space-y-5">
@@ -321,6 +392,17 @@ export function IdeasView({
             placeholder="توضیح کوتاه یا هدف ایده (اختیاری)..."
             className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3.5 py-2 text-xs text-slate-800 dark:text-slate-200 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
           />
+          {onOpenIdeaChat && (
+            <label className="inline-flex items-center gap-2 text-[11.5px] text-slate-600 dark:text-slate-400 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={openChatAfterAdd}
+                onChange={(e) => setOpenChatAfterAdd(e.target.checked)}
+                className="rounded border-slate-300 dark:border-slate-600 text-indigo-600 focus:ring-indigo-500"
+              />
+              <span>بعد از افزودن، بلافاصله گفتگو و تنظیم پرامپت با هوش مصنوعی باز شود</span>
+            </label>
+          )}
         </form>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -465,6 +547,96 @@ export function IdeasView({
                         شواهد کد: {item.autoNote}
                       </p>
                     )}
+
+                    {/* Per-idea actions: AI chat, prompt editor/copy, add to roadmap */}
+                    <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                      {onOpenIdeaChat && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenIdeaChat(item)}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-900/70 text-[11px] font-medium text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-colors cursor-pointer whitespace-nowrap"
+                        >
+                          <MessageSquare className="w-3 h-3" />
+                          <span>گفتگو و پرامپت</span>
+                          {(item.chatHistory?.length || 0) > 0 && (
+                            <span className="tabular-nums px-1.5 py-0.2 rounded bg-indigo-600 text-white text-[10px]">
+                              {item.chatHistory?.length}
+                            </span>
+                          )}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleToggleInlinePrompt(item)}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                          item.prompt?.trim()
+                            ? 'border-emerald-500/35 bg-emerald-50/70 dark:bg-emerald-950/25 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100/70 dark:hover:bg-emerald-950/40'
+                            : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+                        }`}
+                      >
+                        <Sparkles className="w-3 h-3" />
+                        <span>{item.prompt?.trim() ? 'مشاهده/ویرایش پرامپت' : 'تنظیم پرامپت'}</span>
+                        {expandedPromptId === item.id ? (
+                          <ChevronUp className="w-3 h-3" />
+                        ) : (
+                          <ChevronDown className="w-3 h-3" />
+                        )}
+                      </button>
+                      {item.prompt?.trim() && expandedPromptId !== item.id && (
+                        <CopyButton text={item.prompt} label="کپی" />
+                      )}
+                      {onAddIdeaToRoadmap && linkedStages.length === 0 && !isDone && (
+                        <button
+                          type="button"
+                          onClick={() => onAddIdeaToRoadmap(item)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] font-medium text-slate-700 dark:text-slate-200 hover:border-indigo-500/50 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors cursor-pointer whitespace-nowrap"
+                        >
+                          <ListPlus className="w-3 h-3" />
+                          <span>افزودن به نقشه</span>
+                        </button>
+                      )}
+                    </div>
+
+                    {expandedPromptId === item.id && (
+                      <div className="mt-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/70 p-3 space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                            پرامپت اختصاصی این ایده
+                          </span>
+                          {inlinePromptDraft.trim() && (
+                            <CopyButton text={inlinePromptDraft} label="کپی پرامپت" />
+                          )}
+                        </div>
+                        <textarea
+                          value={inlinePromptDraft}
+                          onChange={(e) => setInlinePromptDraft(e.target.value)}
+                          rows={4}
+                          dir="auto"
+                          placeholder="پرامپت دقیق اجرای این ایده را بنویس یا از دکمه «گفتگو و پرامپت» بخواه هوش مصنوعی تنظیمش کند..."
+                          className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs leading-6 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        />
+                        <div className="flex items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setExpandedPromptId(null);
+                              setInlinePromptDraft('');
+                            }}
+                            className="px-2.5 py-1 rounded-lg text-[11px] text-slate-500 hover:bg-slate-200/60 dark:hover:bg-slate-800 cursor-pointer"
+                          >
+                            انصراف
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleSaveInlinePrompt(item.id)}
+                            className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-[11px] font-medium cursor-pointer"
+                          >
+                            <Save className="w-3 h-3" />
+                            <span>ذخیره پرامپت</span>
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                   <button
                     type="button"
@@ -587,6 +759,9 @@ export function IdeasView({
             description: idea.description,
             priority: idea.priority,
             status: 'idea',
+            prompt: idea.prompt,
+            targetFiles: idea.targetFiles,
+            commitMessage: idea.commitMessage,
             createdAt: new Date().toISOString(),
           };
           onUpdateIdeaItems([item, ...ideaItems]);

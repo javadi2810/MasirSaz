@@ -5,6 +5,9 @@ interface IdeaInput {
   description?: string;
   priority?: string;
   status?: string;
+  prompt?: string;
+  targetFiles?: string[];
+  commitMessage?: string;
   autoNote?: string;
 }
 
@@ -83,9 +86,17 @@ export function formatFullIdeasContext(ideaItems: unknown): string {
           : 'ایده';
       const desc = String(item.description || '').trim();
       const note = String(item.autoNote || '').trim();
+      const prompt = String(item.prompt || '').trim();
+      const files = Array.isArray(item.targetFiles) && item.targetFiles.length > 0
+        ? item.targetFiles.slice(0, 8).join(', ')
+        : '';
+      const commit = String(item.commitMessage || '').trim();
       return [
         `- ایده #${num} [${statusLabel}] (${item.priority || 'medium'}) **${String(item.title || '').trim()}**`,
         desc ? `  توضیحات: ${desc.slice(0, 1200)}` : '',
+        files ? `  فایل‌های پیشنهادی: ${files}` : '',
+        commit ? `  پیام کامیت پیشنهادی: ${commit.slice(0, 160)}` : '',
+        prompt ? `  پرامپت آماده ایده: ${prompt.slice(0, 600)}` : '',
         note ? `  یادداشت بررسی خودکار: ${note.slice(0, 400)}` : '',
       ]
         .filter(Boolean)
@@ -295,3 +306,128 @@ export function formatSyncReportContext(report: unknown): string {
   if (!r.summary) return '';
   return `آخرین گزارش بررسی بعد از Pull${r.commitHash ? ` (${r.commitHash})` : ''}: ${String(r.summary).slice(0, 1000)}`;
 }
+
+interface GoalInput {
+  id?: string;
+  title?: string;
+  description?: string;
+  priority?: string;
+  done?: boolean;
+}
+
+export function formatFullGoalsContext(goals: unknown): string {
+  if (!Array.isArray(goals) || goals.length === 0) {
+    return 'هنوز هدف ساختاریافته‌ای ثبت نشده است.';
+  }
+  return (goals as GoalInput[])
+    .slice(0, 40)
+    .map((g, idx) => {
+      const status = g.done ? 'تحقق‌یافته' : 'فعال';
+      const desc = String(g.description || '').trim();
+      return `- هدف #${idx + 1} [id: ${g.id || `goal-${idx + 1}`}] [${status}] (${g.priority || 'high'}) **${String(g.title || '').trim()}**${desc ? `\n  جزئیات / معیار موفقیت: ${desc.slice(0, 800)}` : ''}`;
+    })
+    .join('\n');
+}
+
+export function formatBackendAnalysisContext(backendAnalysis: unknown): string {
+  if (!backendAnalysis || typeof backendAnalysis !== 'object') {
+    return '';
+  }
+  const ba = backendAnalysis as {
+    overallStatusLabel?: string;
+    summary?: string;
+    stack?: string[];
+    sections?: Array<{ name?: string; status?: string; done?: boolean }>;
+  };
+  const sections = Array.isArray(ba.sections) ? ba.sections : [];
+  const connected = sections.filter((s) => s.status === 'connected').length;
+  const partial = sections.filter((s) => s.status === 'partial').length;
+  const disconnected = sections.filter((s) => s.status === 'disconnected').length;
+  const lines = [
+    `وضعیت بک‌اند و اتصالات: ${ba.overallStatusLabel || 'نامشخص'}`,
+    ba.stack && ba.stack.length > 0 ? `فناوری‌ها: ${ba.stack.join(', ')}` : '',
+    sections.length > 0
+      ? `بخش‌ها: ${connected} متصل | ${partial} ناقص | ${disconnected} متصل‌نشده`
+      : '',
+    ba.summary ? `خلاصه: ${String(ba.summary).slice(0, 500)}` : '',
+  ].filter(Boolean);
+  return lines.join('\n');
+}
+
+export function formatProjectProgressSnapshot(input: {
+  repoId?: string;
+  goals?: unknown;
+  ideaItems?: unknown;
+  roadmap?: unknown;
+  review?: unknown;
+  repoMeta?: { owner?: string; repo?: string; commits?: Array<{ hash?: string; message?: string }> };
+}): string {
+  const goalsArr = Array.isArray(input.goals) ? (input.goals as GoalInput[]) : [];
+  const goalsDone = goalsArr.filter((g) => g.done).length;
+
+  const ideasArr = Array.isArray(input.ideaItems) ? (input.ideaItems as IdeaInput[]) : [];
+  const ideasDone = ideasArr.filter((i) => i.status === 'done').length;
+
+  const roadmapObj =
+    input.roadmap && typeof input.roadmap === 'object'
+      ? (input.roadmap as { phases?: PhaseInput[] })
+      : null;
+  const phases = Array.isArray(roadmapObj?.phases) ? roadmapObj.phases : [];
+
+  const doneStages: string[] = [];
+  const nextStages: string[] = [];
+  let totalStages = 0;
+
+  for (const ph of phases) {
+    const pTitle = String(ph.title || 'فاز');
+    for (const st of ph.stages || []) {
+      totalStages += 1;
+      if (st.done) {
+        doneStages.push(`${pTitle} ← ${String(st.title || 'مرحله')}`);
+      } else if (nextStages.length < 3) {
+        nextStages.push(`${pTitle} ← ${String(st.title || 'مرحله')} (${st.priority || 'medium'})`);
+      }
+    }
+  }
+
+  const pct = totalStages > 0 ? Math.round((doneStages.length / totalStages) * 100) : 0;
+  const rv =
+    input.review && typeof input.review === 'object'
+      ? (input.review as { issues?: IssueInput[]; backendAnalysis?: unknown })
+      : null;
+  const issues = Array.isArray(rv?.issues) ? rv.issues : [];
+  const openIssues = issues.filter((i) => i.status !== 'resolved').length;
+  const resolvedIssues = issues.filter((i) => i.status === 'resolved').length;
+
+  const recentCommits = Array.isArray(input.repoMeta?.commits)
+    ? input.repoMeta.commits
+        .slice(0, 5)
+        .map((c) => `${c.hash || ''}: ${c.message || ''}`)
+        .join(' | ')
+    : '';
+
+  const lines: string[] = [
+    `حالت پروژه: ${
+      input.repoId
+        ? `متصل به کد واقعی گیت‌هاب${input.repoMeta?.owner && input.repoMeta?.repo ? ` (${input.repoMeta.owner}/${input.repoMeta.repo})` : ''}`
+        : 'ساخت از صفر (بدون ریپازیتوری کلون‌شده — راهنمای قدم‌به‌قدم ساخت از روز صفر)'
+    }`,
+    `اهداف پروژه: ${goalsDone} از ${goalsArr.length} محقق‌شده`,
+    `ایده‌ها: ${ideasDone} از ${ideasArr.length} انجام‌شده`,
+    `پیشرفت نقشه راه: ${doneStages.length} از ${totalStages} مرحله (${pct}%)`,
+    issues.length > 0 ? `ایرادات نقد: ${openIssues} باز | ${resolvedIssues} حل‌شده` : '',
+    doneStages.length > 0
+      ? `مسیری که تا الان رفته شده (آخرین مراحل انجام‌شده): ${doneStages.slice(-6).join(' · ')}`
+      : 'مسیری که تا الان رفته شده: هنوز مرحله‌ای تیک نخورده است.',
+    nextStages.length > 0
+      ? `الان دقیقاً کجاییم / مرحله بعدی پیشنهادی: ${nextStages.join(' · ')}`
+      : totalStages > 0
+      ? 'وضعیت مراحل: تمام مراحل فعلی تیک خورده‌اند!'
+      : 'وضعیت مراحل: هنوز نقشه راهی ساخته نشده است.',
+    recentCommits ? `آخرین کامیت‌ها: ${recentCommits}` : '',
+    rv?.backendAnalysis ? formatBackendAnalysisContext(rv.backendAnalysis) : '',
+  ].filter(Boolean);
+
+  return lines.join('\n');
+}
+

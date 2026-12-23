@@ -8,7 +8,12 @@ export function PWARegister() {
 
     const register = () => {
       navigator.serviceWorker
-        .register('/sw.js', { scope: '/' })
+        .register('/sw.js', { scope: '/', updateViaCache: 'none' })
+        .then((registration) => {
+          void registration.update().catch(() => {
+            // ignore update errors
+          });
+        })
         .catch(() => {
           // Ignore registration errors in restricted iframe/preview contexts
         });

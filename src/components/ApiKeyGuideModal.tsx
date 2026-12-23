@@ -76,12 +76,27 @@ export function ApiKeyGuideModal({
     API_KEY_GUIDES.find((g) => g.id === selectedId) || API_KEY_GUIDES[0];
 
   const handleCopy = async (fieldId: string, value: string) => {
+    let ok = false;
     try {
       await navigator.clipboard.writeText(value);
+      ok = true;
+    } catch {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = value;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch {
+        ok = false;
+      }
+    }
+    if (ok) {
       setCopiedField(fieldId);
       window.setTimeout(() => setCopiedField(null), 1800);
-    } catch {
-      // clipboard blocked — ignore silently
     }
   };
 

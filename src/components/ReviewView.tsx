@@ -10,8 +10,10 @@ import {
   ChevronDown,
   ChevronUp,
   GitCommitHorizontal,
+  Globe,
   Loader2,
   MessageSquare,
+  MoreVertical,
   RefreshCw,
   ScanSearch,
   Server,
@@ -21,6 +23,7 @@ import type {
   AISettings,
   AuditSuggestedIdea,
   BackendAnalysis,
+  BrowserTestReport,
   ChatMessage,
   IssueItem,
   MonetizationAnalysis,
@@ -33,6 +36,7 @@ import { SectionHelpButton } from '@/components/SectionHelpButton';
 import { FinalAuditCard } from '@/components/FinalAuditCard';
 import { MonetizationSection } from '@/components/MonetizationSection';
 import { BackendConnectionsSection } from '@/components/BackendConnectionsSection';
+import { BrowserTestSection } from '@/components/BrowserTestSection';
 import { ReviewChatSection } from '@/components/ReviewChatSection';
 
 interface ReviewViewProps {
@@ -50,6 +54,7 @@ interface ReviewViewProps {
   onSaveMonetization: (analysis: MonetizationAnalysis) => void;
   onToggleMonetizationStepDone: (stepId: string) => void;
   onSaveBackendAnalysis: (analysis: BackendAnalysis) => void;
+  onSaveBrowserTest: (report: BrowserTestReport, liveUrl: string) => void;
   onToggleBackendSectionDone: (sectionId: string) => void;
   onUpdateMonetizationChat: (messages: ChatMessage[]) => void;
   onUpdateReviewChat: (messages: ChatMessage[]) => void;
@@ -61,7 +66,7 @@ interface ReviewViewProps {
 }
 
 type IssueFilter = 'all' | 'open' | 'critical' | 'resolved';
-type ReviewSubTab = 'architecture' | 'backend' | 'monetization';
+type ReviewSubTab = 'architecture' | 'browser' | 'backend' | 'monetization';
 
 const SEVERITY_META: Record<PriorityLevel, { label: string; textClass: string }> = {
   critical: { label: 'بحرانی', textClass: 'text-red-600 dark:text-red-400' },
@@ -92,6 +97,7 @@ export function ReviewView({
   onSaveMonetization,
   onToggleMonetizationStepDone,
   onSaveBackendAnalysis,
+  onSaveBrowserTest,
   onToggleBackendSectionDone,
   onUpdateMonetizationChat,
   onUpdateReviewChat,
@@ -103,6 +109,7 @@ export function ReviewView({
 }: ReviewViewProps) {
   const [subTab, setSubTab] = useState<ReviewSubTab>('architecture');
   const [filter, setFilter] = useState<IssueFilter>('all');
+  const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>(() => {
     const firstOpen = project.review?.issues?.find((i) => i.status === 'open')?.id;
     return firstOpen ? { [firstOpen]: true } : {};
@@ -178,36 +185,40 @@ export function ReviewView({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0 w-full md:w-auto">
-          <button
-            type="button"
-            disabled={
-              syncingAfterPull ||
-              !project.repoId ||
-              (subTab === 'monetization' && !(review.monetization?.actionPlan?.length))
-            }
-            onClick={onSyncAfterPull}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg border border-slate-200 dark:border-white/[0.1] bg-white dark:bg-[#09090b] hover:bg-slate-50 dark:hover:bg-white/[0.06] disabled:opacity-50 text-[11.5px] sm:text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer whitespace-nowrap shrink-0"
-          >
-            {syncingAfterPull ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <RefreshCw className="w-3.5 h-3.5" />
-            )}
-            <span>
-              {subTab === 'monetization'
-                ? 'بررسی تیک‌های پول‌سازی بعد از Pull'
-                : 'چک حل شدن ایرادات بعد از Pull'}
-            </span>
-          </button>
+        <div className="flex items-center gap-2 shrink-0 w-full md:w-auto relative">
+          {/* Desktop actions */}
+          <div className="hidden sm:flex items-center gap-2">
+            <button
+              type="button"
+              disabled={
+                syncingAfterPull ||
+                (subTab === 'monetization' && !(review.monetization?.actionPlan?.length))
+              }
+              onClick={() => (project.repoId ? onSyncAfterPull() : onGoToRepo())}
+              title={!project.repoId ? 'برای این بررسی ابتدا ریپازیتوری را کلون کنید' : undefined}
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-white/[0.1] bg-white dark:bg-[#09090b] hover:bg-slate-50 dark:hover:bg-white/[0.06] disabled:opacity-50 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer whitespace-nowrap shrink-0"
+            >
+              {syncingAfterPull ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <RefreshCw className="w-3.5 h-3.5" />
+              )}
+              <span>
+                {!project.repoId
+                  ? 'اتصال ریپو برای بررسی تغییرات'
+                  : subTab === 'monetization'
+                  ? 'بررسی تیک‌های پول‌سازی بعد از Pull'
+                  : 'چک حل شدن ایرادات بعد از Pull'}
+              </span>
+            </button>
 
-          {subTab === 'architecture' && (
-            <>
+            {subTab === 'architecture' && (
               <button
                 type="button"
-                disabled={auditLoading || !project.repoId}
-                onClick={onRunFinalAudit}
-                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg bg-slate-900 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white disabled:opacity-50 text-[11.5px] sm:text-xs font-medium text-white dark:text-slate-900 cursor-pointer whitespace-nowrap shrink-0"
+                disabled={auditLoading}
+                onClick={() => (project.repoId ? onRunFinalAudit() : onGoToRepo())}
+                title={!project.repoId ? 'برای ممیزی کامل ابتدا ریپازیتوری را کلون کنید' : undefined}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white disabled:opacity-50 text-xs font-medium text-white dark:text-slate-900 cursor-pointer whitespace-nowrap shrink-0"
               >
                 {auditLoading ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -216,44 +227,127 @@ export function ReviewView({
                 )}
                 <span>{auditLoading ? 'در حال ممیزی...' : 'آیا پروژه‌ام تکمیل شده؟'}</span>
               </button>
+            )}
+          </div>
 
+          {/* Primary action (visible on mobile & desktop) */}
+          {subTab === 'architecture' ? (
+            <button
+              type="button"
+              disabled={reviewLoading}
+              onClick={() => (project.repoId ? onRunReview() : onGoToRepo())}
+              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 dark:bg-[#00d294] hover:opacity-90 disabled:opacity-50 text-xs font-semibold text-white dark:text-[#09090b] cursor-pointer whitespace-nowrap shrink-0"
+            >
+              {reviewLoading ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <ScanSearch className="w-3.5 h-3.5" />
+              )}
+              <span>
+                {project.repoId
+                  ? reviewLoading
+                    ? 'در حال بررسی...'
+                    : 'نقد و بررسی کامل کد'
+                  : 'کلون ریپازیتوری'}
+              </span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={
+                syncingAfterPull ||
+                (subTab === 'monetization' && !(review.monetization?.actionPlan?.length))
+              }
+              onClick={() => (project.repoId ? onSyncAfterPull() : onGoToRepo())}
+              className="sm:hidden flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 dark:border-white/[0.1] bg-white dark:bg-[#18181b] disabled:opacity-50 text-xs font-semibold text-slate-800 dark:text-slate-100 cursor-pointer whitespace-nowrap shrink-0"
+            >
+              {syncingAfterPull ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <RefreshCw className="w-3.5 h-3.5" />
+              )}
+              <span>
+                {!project.repoId ? 'کلون ریپازیتوری' : 'چک تغییرات بعد از Pull'}
+              </span>
+            </button>
+          )}
+
+          {/* Mobile 3-dot overflow menu for architecture tab */}
+          {subTab === 'architecture' && (
+            <div className="sm:hidden relative shrink-0">
               <button
                 type="button"
-                disabled={reviewLoading}
-                onClick={() => (project.repoId ? onRunReview() : onGoToRepo())}
-                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg bg-emerald-600 dark:bg-[#00d294] hover:opacity-90 disabled:opacity-50 text-[11.5px] sm:text-xs font-medium text-white dark:text-[#09090b] font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                onClick={() => setHeaderMenuOpen((v) => !v)}
+                aria-label="گزینه‌های بیشتر نقد و بررسی"
+                className="inline-flex items-center justify-center w-9 h-9 rounded-xl border border-slate-200 dark:border-white/[0.1] bg-white dark:bg-[#18181b] text-slate-700 dark:text-slate-200 cursor-pointer"
               >
-                {reviewLoading ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <ScanSearch className="w-3.5 h-3.5" />
-                )}
-                <span>
-                  {project.repoId
-                    ? reviewLoading
-                      ? 'در حال بررسی...'
-                      : 'نقد و بررسی کامل کد'
-                    : 'کلون ریپازیتوری'}
-                </span>
+                <MoreVertical className="w-4 h-4" />
               </button>
-            </>
+              {headerMenuOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 z-30"
+                    onClick={() => setHeaderMenuOpen(false)}
+                  />
+                  <div className="absolute left-0 top-11 z-40 w-56 rounded-xl border border-slate-200 dark:border-white/[0.12] bg-white dark:bg-[#18181b] shadow-xl py-1.5 overflow-hidden">
+                    <button
+                      type="button"
+                      disabled={auditLoading}
+                      onClick={() => {
+                        setHeaderMenuOpen(false);
+                        if (project.repoId) onRunFinalAudit();
+                        else onGoToRepo();
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-medium text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-white/[0.06] disabled:opacity-45 text-right cursor-pointer"
+                    >
+                      {auditLoading ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600 dark:text-[#00d294]" />
+                      ) : (
+                        <Award className="w-3.5 h-3.5 text-emerald-600 dark:text-[#00d294]" />
+                      )}
+                      <span>آیا پروژه‌ام تکمیل شده؟</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={syncingAfterPull}
+                      onClick={() => {
+                        setHeaderMenuOpen(false);
+                        if (project.repoId) onSyncAfterPull();
+                        else onGoToRepo();
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-medium text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-white/[0.06] disabled:opacity-45 text-right cursor-pointer"
+                    >
+                      {syncingAfterPull ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <RefreshCw className="w-3.5 h-3.5" />
+                      )}
+                      <span>
+                        {project.repoId ? 'چک حل شدن ایرادات بعد از Pull' : 'اتصال ریپازیتوری'}
+                      </span>
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
           )}
         </div>
       </section>
 
-      {/* Switcher between Architecture Critique and Monetization Analysis */}
-      <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-1.5 sm:gap-2 p-1 sm:p-1.5 rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#18181b]">
+      {/* Single-row swipeable sub-tab bar on mobile, wrapped row on desktop */}
+      <div className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 sm:gap-2 p-1.5 rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#18181b] overflow-x-auto snap-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <button
           type="button"
           onClick={() => setSubTab('architecture')}
-          className={`flex-1 min-w-0 sm:min-w-[200px] inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-lg text-[12px] sm:text-sm font-semibold transition-colors cursor-pointer ${
+          className={`shrink-0 snap-start sm:flex-1 sm:min-w-[180px] inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer ${
             subTab === 'architecture'
               ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 shadow-sm'
               : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/[0.05]'
           }`}
         >
           <ScanSearch className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-          <span>نقد کلی و تحلیل معماری پروژه</span>
+          <span className="sm:hidden">نقد و معماری</span>
+          <span className="hidden sm:inline">نقد کلی و تحلیل معماری پروژه</span>
           {counts.open > 0 && (
             <span
               className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${
@@ -269,15 +363,40 @@ export function ReviewView({
 
         <button
           type="button"
+          onClick={() => setSubTab('browser')}
+          className={`shrink-0 snap-start sm:flex-1 sm:min-w-[150px] inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+            subTab === 'browser'
+              ? 'bg-emerald-600 dark:bg-[#00d294] text-white dark:text-[#09090b] shadow-sm'
+              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/[0.05]'
+          }`}
+        >
+          <Globe className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+          <span>تست مرورگر</span>
+          {review.browserTest && (
+            <span
+              className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${
+                subTab === 'browser'
+                  ? 'bg-black/15 text-current'
+                  : 'bg-emerald-500/12 text-emerald-700 dark:text-[#00d294]'
+              }`}
+            >
+              {review.browserTest.score}/۵
+            </span>
+          )}
+        </button>
+
+        <button
+          type="button"
           onClick={() => setSubTab('backend')}
-          className={`flex-1 min-w-0 sm:min-w-[180px] inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-lg text-[12px] sm:text-sm font-semibold transition-colors cursor-pointer ${
+          className={`shrink-0 snap-start sm:flex-1 sm:min-w-[160px] inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer ${
             subTab === 'backend'
               ? 'bg-sky-600 text-white shadow-sm'
               : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/[0.05]'
           }`}
         >
           <Server className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-          <span>بک‌اند و اتصال بخش‌ها</span>
+          <span className="sm:hidden">بک‌اند</span>
+          <span className="hidden sm:inline">بک‌اند و اتصال بخش‌ها</span>
           {(() => {
             const disconnected = (review.backendAnalysis?.sections || []).filter(
               (s) => s.status !== 'connected' && !s.done
@@ -300,14 +419,15 @@ export function ReviewView({
         <button
           type="button"
           onClick={() => setSubTab('monetization')}
-          className={`flex-1 min-w-0 sm:min-w-[180px] inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-lg text-[12px] sm:text-sm font-semibold transition-colors cursor-pointer ${
+          className={`shrink-0 snap-start sm:flex-1 sm:min-w-[170px] inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer ${
             subTab === 'monetization'
               ? 'bg-emerald-600 text-white shadow-sm'
               : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/[0.05]'
           }`}
         >
           <Banknote className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-          <span>تحلیل پتانسیل پول‌سازی و درآمدزایی</span>
+          <span className="sm:hidden">درآمدزایی</span>
+          <span className="hidden sm:inline">تحلیل پتانسیل پول‌سازی و درآمدزایی</span>
           {review.monetization && (
             <span
               className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${
@@ -330,14 +450,21 @@ export function ReviewView({
                     : 'bg-amber-500/15 text-emerald-700 dark:text-[#00d294]'
                 }`}
               >
-                {openSteps} گام مانده
+                {openSteps}
               </span>
             );
           })()}
         </button>
       </div>
 
-      {subTab === 'backend' ? (
+      {subTab === 'browser' ? (
+        <BrowserTestSection
+          project={project}
+          settings={settings}
+          onSaveBrowserTest={onSaveBrowserTest}
+          onAddReviewIssue={onAddReviewIssue}
+        />
+      ) : subTab === 'backend' ? (
         <BackendConnectionsSection
           project={project}
           settings={settings}
@@ -408,22 +535,38 @@ export function ReviewView({
       )}
 
       {!reviewLoading && isOutdated && (
-        <div className="rounded-xl border border-amber-500/40 bg-emerald-50/80 dark:bg-amber-950/25 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-start gap-2 text-xs text-amber-800 dark:text-amber-200 leading-6">
+        <div
+          className={`rounded-xl border px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+            isDifferentRepo
+              ? 'border-red-500/40 bg-red-50/80 dark:bg-red-950/30'
+              : 'border-amber-500/40 bg-emerald-50/80 dark:bg-amber-950/25'
+          }`}
+        >
+          <div
+            className={`flex items-start gap-2 text-xs leading-6 ${
+              isDifferentRepo
+                ? 'text-red-800 dark:text-red-200'
+                : 'text-amber-800 dark:text-amber-200'
+            }`}
+          >
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
             <span>
               {isDifferentRepo
-                ? 'این نقد متعلق به ریپازیتوری قبلی است و هنوز با کلون فعلی همگام نشده.'
+                ? `هشدار ایزولاسیون: این نقد مربوط به ریپازیتوری دیگری است (${review.lastReviewedRepoId}) و به ریپازیتوری فعال (${project.repoMeta ? `${project.repoMeta.owner}/${project.repoMeta.repo}` : project.repoId}) تعلق ندارد. برای دریافت نقد دقیق این مخزن، دوباره بررسی را اجرا کنید.`
                 : `این نقد برای کامیت قبلی (${reviewedCommit || 'نامشخص'}) است؛ آخرین کلون روی کامیت ${latestCommit} قرار دارد.`}
             </span>
           </div>
           <button
             type="button"
             onClick={onRunReview}
-            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-amber-600 hover:bg-emerald-600 dark:bg-[#00d294] text-white dark:text-[#09090b] text-xs font-medium cursor-pointer whitespace-nowrap shrink-0"
+            className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium cursor-pointer whitespace-nowrap shrink-0 ${
+              isDifferentRepo
+                ? 'bg-red-600 hover:bg-red-700 text-white'
+                : 'bg-amber-600 hover:bg-emerald-600 dark:bg-[#00d294] text-white dark:text-[#09090b]'
+            }`}
           >
             <RefreshCw className="w-3.5 h-3.5" />
-            <span>به‌روزرسانی با آخرین کلون</span>
+            <span>{isDifferentRepo ? 'نقد دوباره همین ریپازیتوری' : 'به‌روزرسانی با آخرین کلون'}</span>
           </button>
         </div>
       )}
@@ -534,8 +677,18 @@ export function ReviewView({
           )}
 
           {critique.referencedFiles && critique.referencedFiles.length > 0 && (
-            <div dir="ltr" className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
-              Analyzed files: {critique.referencedFiles.slice(0, 10).join(' · ')}
+            <div className="rounded-lg border border-slate-200/80 dark:border-white/[0.06] bg-slate-50/80 dark:bg-[#09090b]/60 px-3 py-2 space-y-1">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-slate-400">
+                <span className="font-medium tabular-nums">
+                  پوشش واقعی کد: {critique.referencedFiles.length} فایل
+                  {project.repoMeta?.fileCount ? ` از ${project.repoMeta.fileCount} فایل` : ''}
+                  {project.repoMeta ? ` · مخزن ${project.repoMeta.owner}/${project.repoMeta.repo}` : ''}
+                </span>
+              </div>
+              <div dir="ltr" className="text-[11px] font-mono text-slate-500 dark:text-slate-400 break-words leading-5">
+                {critique.referencedFiles.slice(0, 14).join(' · ')}
+                {critique.referencedFiles.length > 14 ? ` · +${critique.referencedFiles.length - 14} more` : ''}
+              </div>
             </div>
           )}
         </section>

@@ -1089,39 +1089,59 @@ function getContextBudget(provider?: string, deep = true): {
   const p = String(provider || 'server_gemini').toLowerCase();
   if (p === 'custom') {
     return {
-      maxTotalChars: deep ? 100_000 : 70_000,
-      maxFiles: deep ? 60 : 40,
-      perFileLimit: 15_000,
-      treeFetchLimit: 3000,
-      treeShowLimit: 1500,
+      maxTotalChars: deep ? 220_000 : 140_000,
+      maxFiles: deep ? 140 : 90,
+      perFileLimit: 60_000,
+      treeFetchLimit: 5000,
+      treeShowLimit: 2500,
     };
   }
   if (p === 'openai') {
     return {
-      maxTotalChars: deep ? 160_000 : 120_000,
-      maxFiles: deep ? 100 : 70,
-      perFileLimit: 22_000,
+      maxTotalChars: deep ? 360_000 : 240_000,
+      maxFiles: deep ? 220 : 140,
+      perFileLimit: 110_000,
       treeFetchLimit: 5000,
-      treeShowLimit: 2500,
+      treeShowLimit: 3000,
     };
   }
   if (p === 'anthropic') {
     return {
-      maxTotalChars: deep ? 240_000 : 180_000,
-      maxFiles: deep ? 150 : 100,
-      perFileLimit: 30_000,
+      maxTotalChars: deep ? 550_000 : 360_000,
+      maxFiles: deep ? 300 : 200,
+      perFileLimit: 150_000,
       treeFetchLimit: 5000,
-      treeShowLimit: 2500,
+      treeShowLimit: 3500,
     };
   }
-  // gemini, server_gemini (fast, full small/medium repo coverage without blowing Free Tier TPM)
+  // gemini, server_gemini — leverages large context window so small/medium/full apps load 100% verbatim
   return {
-    maxTotalChars: deep ? 280_000 : 200_000,
-    maxFiles: deep ? 180 : 120,
-    perFileLimit: 35_000,
+    maxTotalChars: deep ? 900_000 : 600_000,
+    maxFiles: deep ? 400 : 260,
+    perFileLimit: 200_000,
     treeFetchLimit: 5000,
-    treeShowLimit: 2500,
+    treeShowLimit: 4000,
   };
+}
+
+function buildTruncatedTailOutline(fullContent: string, cutoffIndex: number): string {
+  const tail = fullContent.slice(cutoffIndex);
+  if (!tail.trim()) return '';
+  const symbolRe =
+    /^\s*(?:export\s+(?:default\s+)?)?(?:async\s+)?(?:function|const|class|interface|type)\s+([A-Za-z_][A-Za-z0-9_]*)\b/gm;
+  const found: string[] = [];
+  const seen = new Set<string>();
+  let match: RegExpExecArray | null;
+  while ((match = symbolRe.exec(tail)) !== null && found.length < 40) {
+    const name = match[1];
+    if (seen.has(name)) continue;
+    seen.add(name);
+    const beforeTail = fullContent.slice(0, cutoffIndex + match.index);
+    const lineNum = beforeTail.split('\n').length;
+    found.push(`L${lineNum}: ${name}`);
+  }
+  if (found.length === 0) return '';
+  return `\n[... ادامه فایل (${Math.round(tail.length / 1024)} KB) بریده شد — نمادهای موجود در ادامه: ${found.join(', ')} ...]`;
 }
 
 function isUsefulSourceFile(relPath: string): boolean {
@@ -1141,6 +1161,23 @@ function isUsefulSourceFile(relPath: string): boolean {
   return true;
 }
 
+export interface RepoContextResult {
+  text: string;
+  referencedFiles: string[];
+  headCommitHash?: string;
+  missing?: boolean;
+  totalFiles?: number;
+  truncatedFiles?: string[];
+  omittedFiles?: string[];
+  repoIdentity?: {
+    repoId: string;
+    owner?: string;
+    repo?: string;
+    url?: string;
+    branch?: string;
+  };
+}
+
 /**
  * Builds a comprehensive, grounded, and optionally freshly-pulled repository
  * context snapshot for AI calls, scaling automatically with the active provider.
@@ -1155,9 +1192,16 @@ export async function buildRepoContext(
     githubToken?: string;
     autoSync?: boolean;
   } = {}
-): Promise<{ text: string; referencedFiles: string[]; headCommitHash?: string }> {
+): Promise<RepoContextResult> {
   if (!repoId) {
-    return { text: 'هنوز هیچ ریپازیتوری گیت‌هابی کلون نشده است.', referencedFiles: [] };
+    return {
+      text: 'هنوز هیچ ریپازیتوری گیت‌هابی کلون نشده است.',
+      referencedFiles: [],
+      missing: false,
+      totalFiles: 0,
+      truncatedFiles: [],
+      omittedFiles: [],
+    };
   }
   let repoDir: string;
   let storedMeta: StoredRepoMeta | null = null;
@@ -1167,10 +1211,26 @@ export async function buildRepoContext(
     hasGitDir = await hasGitDirectory(repoDir);
     storedMeta = await readStoredRepoMeta(repoDir);
     if (!hasGitDir && !storedMeta) {
-      return { text: 'ریپازیتوری انتخاب‌شده روی سرور موجود نیست.', referencedFiles: [] };
+      return {
+        text: `خطا: ریپازیتوری انتخاب‌شده (repoId: ${repoId}) روی سرور یافت نشد. احتمالاً سرور ری‌استارت شده یا هنوز کلون نشده است؛ لازم است دوباره کلون شود.`,
+        referencedFiles: [],
+        missing: true,
+        totalFiles: 0,
+        truncatedFiles: [],
+        omittedFiles: [],
+        repoIdentity: { repoId },
+      };
     }
   } catch {
-    return { text: 'ریپازیتوری انتخاب‌شده روی سرور موجود نیست.', referencedFiles: [] };
+    return {
+      text: `خطا: شناسه ریپازیتوری انتخاب‌شده (${repoId}) نامعتبر است یا روی سرور موجود نیست.`,
+      referencedFiles: [],
+      missing: true,
+      totalFiles: 0,
+      truncatedFiles: [],
+      omittedFiles: [],
+      repoIdentity: { repoId },
+    };
   }
 
   // Strictly read the local cloned repository on disk unless caller explicitly opts into autoSync.
@@ -1355,18 +1415,27 @@ export async function buildRepoContext(
 
   const snippets: string[] = [];
   const truncatedFiles: string[] = [];
+  const omittedFiles: string[] = [];
   let totalChars = 0;
 
   for (const rel of candidateSet) {
-    if (!isUsefulSourceFile(rel) || totalChars >= budget.maxTotalChars) continue;
+    if (!isUsefulSourceFile(rel)) continue;
+    if (totalChars >= budget.maxTotalChars) {
+      omittedFiles.push(rel);
+      continue;
+    }
     try {
-      const f = await readRepoFile(repoId, rel, Math.min(120_000, budget.perFileLimit + 4_000));
+      const f = await readRepoFile(repoId, rel, Math.min(350_000, budget.perFileLimit + 120_000));
       const allowed = Math.min(budget.perFileLimit, budget.maxTotalChars - totalChars);
       const piece = f.content.slice(0, allowed);
       const isCut = f.truncated || f.content.length > allowed;
-      if (isCut) truncatedFiles.push(rel);
+      let tailOutline = '';
+      if (isCut) {
+        truncatedFiles.push(rel);
+        tailOutline = buildTruncatedTailOutline(f.content, allowed);
+      }
       snippets.push(
-        `--- FILE: ${rel}${isCut ? ' [TRUNCATED]' : ' [FULL]'} ---\n${piece}`
+        `--- FILE: ${rel}${isCut ? ' [TRUNCATED]' : ' [FULL]'} (${f.size.toLocaleString('en-US')} bytes) ---\n${piece}${tailOutline}`
       );
       referencedFiles.push(rel);
       totalChars += piece.length;
@@ -1375,14 +1444,41 @@ export async function buildRepoContext(
     }
   }
 
-  const unreadableOrOmittedCount = Math.max(0, files.length - referencedFiles.length);
+  const loadedSet = new Set(referencedFiles);
+  for (const f of files) {
+    if (isUsefulSourceFile(f) && !loadedSet.has(f) && !omittedFiles.includes(f)) {
+      omittedFiles.push(f);
+    }
+  }
+
+  const repoIdentity = {
+    repoId,
+    owner: storedMeta?.owner,
+    repo: storedMeta?.repo,
+    url: storedMeta?.url,
+    branch,
+  };
+  const identityLabel =
+    storedMeta?.owner && storedMeta?.repo
+      ? `${storedMeta.owner}/${storedMeta.repo}`
+      : repoId;
 
   const text = [
+    `=== ACTIVE REPOSITORY IDENTITY (STRICTLY ISOLATED) ===`,
+    `Repository: ${identityLabel}`,
+    storedMeta?.url ? `URL: ${storedMeta.url}` : '',
+    `Repo ID: ${repoId}`,
     `Branch: ${branch}`,
     headCommitHash ? `HEAD Commit: ${headCommitHash}` : '',
-    autoSyncNote ? `Source: ${autoSyncNote}` : '',
-    `Coverage: ${files.length} files discovered${tree.length >= budget.treeFetchLimit ? ' (tree capped)' : ''} | ${referencedFiles.length} files loaded with code (${totalChars.toLocaleString('en-US')} chars)${unreadableOrOmittedCount > 0 ? ` | ${unreadableOrOmittedCount} files listed in tree only` : ' | 100% of readable files loaded'}`,
-    truncatedFiles.length > 0 ? `Truncated large files: ${truncatedFiles.slice(0, 20).join(', ')}` : '',
+    `Source: ${autoSyncNote}`,
+    `Rule: ONLY analyze, critique, and reference files from THIS repository (${identityLabel}). NEVER mix facts or filenames from any other repository.`,
+    `Coverage: ${files.length} files discovered${tree.length >= budget.treeFetchLimit ? ' (tree capped)' : ''} | ${referencedFiles.length} readable source files loaded with code (${totalChars.toLocaleString('en-US')} chars)${omittedFiles.length > 0 ? ` | ${omittedFiles.length} readable files NOT loaded in body` : ' | 100% of readable source files loaded'}`,
+    truncatedFiles.length > 0
+      ? `Truncated large files (${truncatedFiles.length}): ${truncatedFiles.slice(0, 20).join(', ')}`
+      : 'Truncation: NONE — every loaded file is 100% verbatim.',
+    omittedFiles.length > 0
+      ? `Omitted readable files (tree-only): ${omittedFiles.slice(0, 25).join(', ')}`
+      : '',
     `Recent commits:\n${commitsRaw || 'N/A'}`,
     recentChangedRaw ? `Recently modified files in latest commits:\n${recentChangedRaw.slice(0, 6_000)}` : '',
     `Full file tree:\n${files.slice(0, budget.treeShowLimit).join('\n')}`,
@@ -1391,7 +1487,16 @@ export async function buildRepoContext(
     .filter(Boolean)
     .join('\n\n');
 
-  return { text, referencedFiles, headCommitHash };
+  return {
+    text,
+    referencedFiles,
+    headCommitHash,
+    missing: false,
+    totalFiles: files.length,
+    truncatedFiles,
+    omittedFiles,
+    repoIdentity,
+  };
 }
 
 /**

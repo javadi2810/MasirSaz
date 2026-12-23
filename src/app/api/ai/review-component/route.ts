@@ -46,7 +46,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const targetFile = await readRepoFile(repoId, filePath, 120_000);
+    const targetFile = await readRepoFile(repoId, filePath, 220_000);
 
     // Load full local repository tree, theme/config files, and all local files imported by targetFile
     const tree = await getRepoTree(repoId, 5000).catch(() => []);
@@ -57,23 +57,23 @@ export async function POST(req: NextRequest) {
     for (const candidate of THEME_CONTEXT_CANDIDATES) {
       if (candidate === filePath || !allPaths.has(candidate)) continue;
       try {
-        const f = await readRepoFile(repoId, candidate, 20_000);
-        themeBlocks.push(`--- THEME/CONFIG: ${candidate} ---\n${f.content.slice(0, 12_000)}`);
+        const f = await readRepoFile(repoId, candidate, 40_000);
+        themeBlocks.push(`--- THEME/CONFIG: ${candidate} ---\n${f.content.slice(0, 30_000)}`);
       } catch {
         // skip
       }
     }
 
-    const importedPaths = resolveLocalImports(filePath, targetFile.content, allPaths, 25);
+    const importedPaths = resolveLocalImports(filePath, targetFile.content, allPaths, 35);
     const importedBlocks: string[] = [];
     let importedChars = 0;
-    const maxImportedChars = config.provider === 'custom' ? 40_000 : 120_000;
+    const maxImportedChars = config.provider === 'custom' ? 80_000 : 280_000;
     for (const imp of importedPaths) {
       if (importedChars >= maxImportedChars) break;
       if (THEME_CONTEXT_CANDIDATES.includes(imp)) continue;
       try {
-        const f = await readRepoFile(repoId, imp, 30_000);
-        const piece = f.content.slice(0, Math.min(20_000, maxImportedChars - importedChars));
+        const f = await readRepoFile(repoId, imp, 80_000);
+        const piece = f.content.slice(0, Math.min(60_000, maxImportedChars - importedChars));
         importedBlocks.push(`--- IMPORTED FILE: ${imp}${f.truncated || f.content.length > piece.length ? ' [TRUNCATED]' : ' [FULL]'} ---\n${piece}`);
         importedChars += piece.length;
       } catch {

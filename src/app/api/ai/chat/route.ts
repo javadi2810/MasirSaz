@@ -48,6 +48,17 @@ export async function POST(req: NextRequest) {
       autoSync: false,
     });
 
+    if (repoId && repoCtx.missing) {
+      return NextResponse.json(
+        {
+          error:
+            'فایل‌های این ریپازیتوری روی سرور یافت نشد. لطفاً از تب «ریپازیتوری» دوباره کلون یا Pull کنید تا هوش مصنوعی کد واقعی را ببیند.',
+          repoMissing: true,
+        },
+        { status: 404 }
+      );
+    }
+
     const fullGoals = formatFullGoalsContext(goals);
     const progressSnapshot = formatProjectProgressSnapshot({
       repoId,

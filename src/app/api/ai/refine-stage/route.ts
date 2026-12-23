@@ -32,6 +32,17 @@ export async function POST(req: NextRequest) {
       autoSync: false,
     });
 
+    if (repoId && repoCtx.missing) {
+      return NextResponse.json(
+        {
+          error:
+            'فایل‌های این ریپازیتوری روی سرور یافت نشد. لطفاً از تب «ریپازیتوری» دوباره کلون یا Pull کنید.',
+          repoMissing: true,
+        },
+        { status: 404 }
+      );
+    }
+
     const normalizedIdeas: Array<{
       id: string;
       number: number;

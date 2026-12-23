@@ -65,10 +65,21 @@ export async function POST(req: NextRequest) {
     const repoCtx = await buildRepoContext(repoId, {
       queryText: `${ideaTitle} ${ideaDesc} ${latestMessage}`,
       targetFiles: ideaFiles,
-      deep: false,
+      deep: Boolean(repoId),
       provider: config.provider,
       autoSync: false,
     });
+
+    if (repoId && repoCtx.missing) {
+      return NextResponse.json(
+        {
+          error:
+            'فایل‌های این ریپازیتوری روی سرور یافت نشد. لطفاً از تب «ریپازیتوری» دوباره کلون یا Pull کنید.',
+          repoMissing: true,
+        },
+        { status: 404 }
+      );
+    }
 
     const isFromScratch = !repoId;
     const progressSnapshot = formatProjectProgressSnapshot({
@@ -134,7 +145,7 @@ export async function POST(req: NextRequest) {
       backendSummary ? `وضعیت بک‌اند:\n${backendSummary}` : '',
       isFromScratch
         ? 'وضعیت ریپازیتوری: پروژه از صفر ساخته می‌شود (هنوز ریپازیتوری کلون نشده است).'
-        : `کد و ساختار ریپازیتوری:\n${repoCtx.text.slice(0, 9000)}`,
+        : `کد و ساختار کامل ریپازیتوری:\n${repoCtx.text}`,
     ]
       .filter(Boolean)
       .join('\n\n==================\n\n');

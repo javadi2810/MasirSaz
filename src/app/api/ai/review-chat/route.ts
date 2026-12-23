@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { buildRepoContext } from '@/lib/server/gitService';
+import { auditRepoCode, formatCodeAuditForAI } from '@/lib/server/codeAuditor';
 import {
   extractAIConfigFromRequest,
   parseJsonFromAI,
@@ -65,7 +66,7 @@ export async function POST(req: NextRequest) {
     const roadmap = body?.roadmap || null;
     const review = body?.review || null;
     const lastSyncReport = body?.lastSyncReport || null;
-    const repoId = typeof body?.repoId === 'string' ? body.repoId : undefined;
+    const repoId = typeof body?.repoId === 'string' && body.repoId.trim() ? body.repoId.trim() : undefined;
     const history = Array.isArray(body?.history)
       ? (body.history as ChatMessageInput[]).slice(-20)
       : [];
@@ -77,36 +78,55 @@ export async function POST(req: NextRequest) {
     const latestUserText =
       [...history].reverse().find((m) => m.role === 'user')?.content || '';
 
-    const repoCtx = await buildRepoContext(repoId, {
-      queryText: [
-        latestUserText,
-        ...history.slice(-4).map((m) => String(m.content || '').slice(0, 500)),
-      ].join(' '),
-      deep: true,
-      provider: config.provider,
-      autoSync: false,
-    });
+    const [repoCtx, codeAudit] = await Promise.all([
+      buildRepoContext(repoId, {
+        queryText: [
+          latestUserText,
+          ...history.slice(-4).map((m) => String(m.content || '').slice(0, 500)),
+        ].join(' '),
+        deep: true,
+        provider: config.provider,
+        autoSync: false,
+      }),
+      repoId ? auditRepoCode(repoId) : Promise.resolve(null),
+    ]);
 
+    if (repoId && repoCtx.missing) {
+      return NextResponse.json(
+        {
+          error:
+            'فایل‌های این ریپازیتوری روی سرور یافت نشد. لطفاً از تب «ریپازیتوری» دوباره کلون یا Pull کنید تا هوش مصنوعی کد واقعی را ببیند.',
+          repoMissing: true,
+        },
+        { status: 404 }
+      );
+    }
+
+    const codeAuditText = codeAudit ? formatCodeAuditForAI(codeAudit) : '';
     const fullIdeas = formatFullIdeasContext(ideaItems);
     const fullRoadmap = formatFullRoadmapContext(roadmap);
     const fullReview = formatFullReviewContext(review);
     const syncNote = formatSyncReportContext(lastSyncReport);
+    const identityLabel =
+      repoCtx.repoIdentity?.owner && repoCtx.repoIdentity?.repo
+        ? `${repoCtx.repoIdentity.owner}/${repoCtx.repoIdentity.repo}`
+        : repoId || 'بدون ریپازیتوری';
 
-    const systemInstruction = `تو یک بازبین ارشد کد (Staff Code Reviewer)، متخصص امنیت، پرفورمنس و تجربه کاربری (UX) برای پروژه «${projectName}» هستی.
-تو دقیقاً داخل بخش «نقد و بررسی کامل پروژه» قرار داری و کاربر هر موضوع خاصی که خودش بخواهد (یک فایل، امنیت، سئو، پرفورمنس، باگ پنهان، معماری، UX، یا حتی یک ایده جدید) را از تو می‌خواهد نقد و بررسی کنی.
-تو به آخرین و به‌روزترین نسخه کل ریپازیتوری (درخت کامل + سورس فایل‌ها)، همه ایده‌ها، کل نقشه راه، نقد قبلی، ایرادات باز/حل‌شده و ممیزی نهایی دسترسی داری.
+    const systemInstruction = `تو یک بازبین ارشد کد (Staff Code Reviewer)، متخصص امنیت، پرفورمنس و تجربه کاربری (UX) برای پروژه «${projectName}» (ریپازیتوری فعال: \`${identityLabel}\`) هستی.
+تو دقیقاً داخل بخش «نقد و بررسی کامل پروژه» قرار داری و کاربر هر موضوع خاصی که خودش بخواهد (چرا یک نقد یا پیشنهاد دادی، یک فایل خاص، امنیت، سئو، پرفورمنس، باگ پنهان، معماری، UX موبایل، دسترسی کامل AI به کدها، یا تداخل چندریپو) را می‌پرسد.
+تو به آخرین و به‌روزترین نسخه **کد واقعی** همین ریپازیتوری، گزارش اسکن استاتیک قطعی، همه ایده‌ها، کل نقشه راه، نقد قبلی، ایرادات باز/حل‌شده و ممیزی نهایی دسترسی داری.
 
 قوانین پاسخ:
 1. خروجی باید **فقط یک JSON معتبر** با ساختار زیر باشد:
 {
-  "reply": "پاسخ کامل، صریح، حرفه‌ای و دقیق به فارسی. حتماً به نام فایل‌ها و شواهد واقعی کد استناد کن. اگر فایلی در درخت بود اما محتوایش بارگذاری یا کامل نشده بود صادقانه بگو.",
+  "reply": "پاسخ کامل، صریح، حرفه‌ای و دقیق به فارسی. حتماً به نام فایل‌ها و شواهد واقعی کد همین ریپازیتوری (${identityLabel}) استناد کن. وقتی کاربر درباره یک نقد یا پیشنهاد قبلی می‌پرسد، دقیقاً از روی کد واقعی توضیح بده چرا آن را گفته‌ای و اگر فایلی بریده شده یا وجود نداشت صادقانه بگو.",
   "suggestedIssue": null
 }
-2. اگر کاربر درباره یک **مشکل، باگ، ضعف امنیتی، پرفورمنس، یا کمبود مشخص** پرسید و در کد واقعی شواهد آن را پیدا کردی، می‌توانی (فقط در صورت واقعی و اجرایی بودن) \`suggestedIssue\` را با این ساختار پر کنی تا کاربر با یک کلیک آن را به لیست ایرادات اضافه کند:
+2. اگر کاربر درباره یک **مشکل، باگ، ضعف امنیتی، پرفورمنس، دسترسی AI، تداخل چندریپو، یا کمبود مشخص** پرسید و در کد واقعی شواهد آن را پیدا کردی، می‌توانی (فقط در صورت واقعی و اجرایی بودن) \`suggestedIssue\` را با این ساختار پر کنی تا کاربر با یک کلیک آن را به لیست ایرادات اضافه کند:
 {
   "title": "عنوان کوتاه و دقیق ایراد",
   "severity": "critical" | "high" | "medium" | "low",
-  "category": "امنیت | باگ | پرفورمنس | معماری | UX | سئو | نگهداری",
+  "category": "امنیت | باگ | دسترسی AI | چندپروژه | پرفورمنس | معماری | UX | موبایل | سئو | نگهداری",
   "whyProblem": "توضیح دقیق علت و پیامد این مشکل",
   "solution": "راه‌حل فنی دقیق و عملی",
   "targetFiles": ["مسیر واقعی فایل"],
@@ -114,7 +134,7 @@ export async function POST(req: NextRequest) {
   "commitMessage": "پیام کامیت استاندارد مثل fix: sanitize input"
 }
 اگر سؤال کاربر فقط توضیحی، تحلیلی یا عمومی بود و ایراد مشخص جدیدی وجود نداشت، \`suggestedIssue\` را \`null\` بگذار.
-3. هرگز کد یا فایل جعلی اختراع نکن. فقط بر اساس شواهد واقعی پروژه نظر بده.
+3. هرگز کد، خط یا فایل جعلی اختراع نکن و هرگز اطلاعات این ریپازیتوری را با ریپازیتوری دیگر قاطی نکن.
 
 یادداشت و استراتژی کلی کاربر:
 ${ideas || 'ثبت نشده'}
@@ -128,6 +148,7 @@ ${syncNote ? `\n${syncNote}` : ''}
 
 نقشه راه کامل پروژه:
 ${fullRoadmap}
+${codeAuditText ? `\n${codeAuditText}` : ''}
 
 زمینه کامل و به‌روز ریپازیتوری کلون‌شده:
 ${repoCtx.text}`;

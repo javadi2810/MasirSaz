@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { buildRepoContext } from '@/lib/server/gitService';
+import { auditRepoCode, formatCodeAuditForAI } from '@/lib/server/codeAuditor';
 import { extractAIConfigFromRequest, parseJsonFromAI, runAIText } from '@/lib/server/aiService';
 import { headersToRecord, jsonError } from '@/lib/server/http';
 
@@ -15,7 +16,7 @@ export async function POST(req: NextRequest) {
     const ideaItems = Array.isArray(body?.ideaItems) ? body.ideaItems.slice(0, 60) : [];
     const roadmap = body?.roadmap || null;
     const issues = Array.isArray(body?.issues) ? body.issues.slice(0, 60) : [];
-    const repoId = typeof body?.repoId === 'string' ? body.repoId : undefined;
+    const repoId = typeof body?.repoId === 'string' ? body.repoId.trim() : undefined;
 
     if (!repoId) {
       return NextResponse.json({
@@ -23,12 +24,28 @@ export async function POST(req: NextRequest) {
       }, { status: 400 });
     }
 
-    const repoCtx = await buildRepoContext(repoId, {
-      queryText: ideas + ' ' + ideaItems.map((i: { title?: string }) => i.title || '').join(' '),
-      deep: true,
-      provider: config.provider,
-      autoSync: false,
-    });
+    const [repoCtx, codeAudit] = await Promise.all([
+      buildRepoContext(repoId, {
+        queryText: ideas + ' ' + ideaItems.map((i: { title?: string }) => i.title || '').join(' '),
+        deep: true,
+        provider: config.provider,
+        autoSync: false,
+      }),
+      auditRepoCode(repoId),
+    ]);
+
+    if (repoCtx.missing) {
+      return NextResponse.json(
+        {
+          error:
+            'فایل‌های این ریپازیتوری روی سرور یافت نشد. لطفاً از تب «ریپازیتوری» دوباره کلون یا Pull کنید.',
+          repoMissing: true,
+        },
+        { status: 404 }
+      );
+    }
+
+    const codeAuditReport = formatCodeAuditForAI(codeAudit);
 
     const compactRoadmap = roadmap?.phases
       ? JSON.stringify(
@@ -62,7 +79,7 @@ export async function POST(req: NextRequest) {
     const systemInstruction = `تو یک مدیر محصول ارشد، معمار نرم‌افزار، متخصص سئو/امنیت و مشاور کسب‌وکار و درآمدزایی هستی.
 کاربر می‌خواهد بداند آیا پروژه «${projectName}» واقعاً **تکمیل و آماده لانچ واقعی** است یا نه — حتی اگر همه تیک‌های نقشه راه، ایده‌ها و ایرادات خورده شده باشند!
 
-وظیفه تو یک **ممیزی نهایی صادقانه، سخت‌گیر و کامل از همه زاویه‌ها** بر اساس کد واقعی ریپازیتوری و همه ایده‌های کاربر است:
+وظیفه تو یک **ممیزی نهایی صادقانه، سخت‌گیر و کامل از همه زاویه‌ها** بر اساس کد واقعی ریپازیتوری، گزارش اسکن استاتیک قطعی و همه ایده‌های کاربر است:
 1. واقعاً بررسی کن آیا تمام ایده‌ها در کد پیاده‌سازی شده‌اند یا هنوز کمبودی هست؟
 2. از هر زاویه به سایت نمره ستاره‌ای بده (۱ تا ۵):
    - \`functionality\`: کارکرد و تکمیل ایده‌ها
@@ -72,8 +89,8 @@ export async function POST(req: NextRequest) {
    - \`monetization\`: آمادگی درآمدزایی و مدل کسب‌وکار
    - \`code_quality\`: کیفیت کد و قابلیت نگهداری
 3. امتیاز کلی \`overallScore\` از ۱.۰ تا ۵.۰ (می‌تواند اعشاری مثل 3.8 باشد).
-4. صادقانه همه **چیزهایی که کم دارد** (\`missingItems\`) را لیست کن (حتی چیزهایی مثل قوانین حریم خصوصی، درگاه/قیمت‌گذاری، تحلیل کاربر، بکاپ، تست، سئو، دسترسی‌پذیری یا هر ایده نیمه‌تمام).
-5. همه **ضعف‌های پروژه** (\`weaknesses\`) را از هر لحاظ (فنی، محصولی، UX، رشد، درآمدزایی، امنیت) با تأثیر و راه‌حل دقیق لیست کن.
+4. صادقانه همه **چیزهایی که کم دارد** (\`missingItems\`) را لیست کن (حتی چیزهایی مثل قوانین حریم خصوصی، درگاه/قیمت‌گذاری، تحلیل کاربر، بکاپ، تست، سئو، دسترسی‌پذیری، ایرادات موبایل، ایزوله‌سازی چندپروژه یا پوشش کامل AI).
+5. همه **ضعف‌های پروژه** (\`weaknesses\`) را از هر لحاظ (فنی، محصولی، UX، رشد، درآمدزایی، امنیت، یافته‌های اسکن استاتیک) با تأثیر و راه‌حل دقیق لیست کن.
 6. تحلیل واقعی **درآمدزایی** (\`monetizationNotes\`) بنویس: چطور این پروژه می‌تواند پول دربیاورد، الان چه موانعی جلوی درآمدش را می‌گیرد و بهترین قدم بعدی برای درآمدزایی چیست.
 7. **ایده‌های جدید و کاربردی** (\`suggestedIdeas\`) پیشنهاد بده که اگر اضافه شوند سایت خیلی بهتر، کامل‌تر و پردرآمدتر می‌شود.
 
@@ -111,6 +128,7 @@ export async function POST(req: NextRequest) {
       `ایده‌های ثبت‌شده:\n${compactIdeas}`,
       `وضعیت نقشه راه:\n${compactRoadmap}`,
       `وضعیت ایرادات:\n${compactIssues}`,
+      codeAuditReport,
       `کد و ساختار واقعی ریپازیتوری:\n${repoCtx.text}`,
     ].join('\n\n==================\n\n');
 

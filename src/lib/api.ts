@@ -809,3 +809,37 @@ export async function analyzeBackendApi(params: {
   return parseResponse(res);
 }
 
+export async function runBrowserTestApi(params: {
+  settings: AISettings;
+  projectName: string;
+  url: string;
+  viewport: 'mobile' | 'tablet' | 'desktop';
+  notes?: string;
+  repoId?: string;
+  attachments?: ChatAttachment[];
+}): Promise<{ report: import('../types').BrowserTestReport }> {
+  const res = await fetch('/api/ai/browser-test', {
+    method: 'POST',
+    headers: buildAIHeaders(params.settings),
+    body: JSON.stringify({
+      aiConfig: buildAIConfigBody(params.settings),
+      projectName: params.projectName,
+      url: params.url,
+      viewport: params.viewport,
+      notes: params.notes || '',
+      repoId: params.repoId || undefined,
+      attachments: (params.attachments || [])
+        .filter((a) => (a.kind === 'text' ? Boolean(a.textContent) : Boolean(a.data)))
+        .map((a) => ({
+          name: a.name,
+          mimeType: a.mimeType,
+          kind: a.kind,
+          data: a.data,
+          textContent: a.textContent,
+        })),
+    }),
+  });
+  return parseResponse(res);
+}
+
+

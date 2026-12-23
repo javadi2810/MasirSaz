@@ -30,10 +30,11 @@ export async function POST(req: NextRequest) {
       description: string;
       priority: string;
       status: string;
+      goalId: string;
       prompt: string;
       targetFiles: string[];
       commitMessage: string;
-    }> = ideaItems.map((item: { id?: string; number?: number; title?: string; description?: string; priority?: string; status?: string; prompt?: string; targetFiles?: string[]; commitMessage?: string }, idx: number) => ({
+    }> = ideaItems.map((item: { id?: string; number?: number; title?: string; description?: string; priority?: string; status?: string; goalId?: string; prompt?: string; targetFiles?: string[]; commitMessage?: string }, idx: number) => ({
       id: String(item.id || ''),
       number:
         typeof item.number === 'number' && Number.isInteger(item.number) && item.number > 0
@@ -43,6 +44,7 @@ export async function POST(req: NextRequest) {
       description: String(item.description || ''),
       priority: String(item.priority || 'medium'),
       status: String(item.status || 'idea'),
+      goalId: String(item.goalId || '').trim(),
       prompt: String(item.prompt || '').trim(),
       targetFiles: Array.isArray(item.targetFiles) ? item.targetFiles.map((f) => String(f || '').trim()).filter(Boolean).slice(0, 10) : [],
       commitMessage: String(item.commitMessage || '').trim(),
@@ -61,6 +63,9 @@ export async function POST(req: NextRequest) {
       })
     ).filter((g: { title: string }) => Boolean(g.title));
     const goalsContext = formatFullGoalsContext(normalizedGoals);
+    const goalTitleMap = new Map<string, string>(
+      normalizedGoals.map((g: { id: string; title: string }) => [g.id, g.title])
+    );
     const isFromScratch = !repoId;
 
     const combinedIdeasText = [
@@ -72,6 +77,7 @@ export async function POST(req: NextRequest) {
               (item) =>
                 [
                   `- ایده #${item.number} [id: ${item.id}] [${item.status === 'done' ? 'انجام‌شده' : item.status === 'planned' ? 'در نقشه راه' : 'ایده'}] (${item.priority}) ${item.title}: ${item.description}`,
+                  item.goalId ? `  متصل به هدف: ${goalTitleMap.get(item.goalId) || item.goalId} [goalId: ${item.goalId}]` : '',
                   item.targetFiles.length > 0 ? `  فایل‌های مدنظر: ${item.targetFiles.join(', ')}` : '',
                   item.commitMessage ? `  پیام کامیت: ${item.commitMessage}` : '',
                   item.prompt ? `  پرامپت تنظیم‌شده کاربر: ${item.prompt.slice(0, 600)}` : '',
@@ -91,6 +97,17 @@ export async function POST(req: NextRequest) {
       provider: config.provider,
       autoSync: false,
     });
+
+    if (repoId && repoCtx.missing) {
+      return NextResponse.json(
+        {
+          error:
+            'فایل‌های این ریپازیتوری روی سرور یافت نشد. لطفاً از تب «ریپازیتوری» دوباره کلون یا Pull کنید.',
+          repoMissing: true,
+        },
+        { status: 404 }
+      );
+    }
 
     const systemInstruction = `تو یک معمار نرم‌افزار ارشد و مشاور محصول هستی.
 وظیفه تو ساخت یا به‌روزرسانی یک نقشه راه **بسیار عمیق، حرفه‌ای، دقیق و کاملاً اجرایی** به زبان فارسی برای پروژه «${projectName}» بر اساس **اهداف اصلی کاربر**، **تمام ایده‌ها**${isFromScratch ? ' (در حالت ساخت وب‌سایت کامل از صفر بدون کد قبلی!)' : ' و **کد واقعی ریپازیتوری**'} است.

@@ -42,7 +42,19 @@ export async function POST(req: NextRequest) {
           text: 'هنوز ریپازیتوری گیت‌هابی به این پروژه متصل نشده است. تحلیل را صادقانه بر اساس نام پروژه، توضیحات، لیست ایده‌ها، نقد و نقشه راه انجام بده و در blockers/actionPlan یادآوری کن که برای بررسی دقیق کد، ریپازیتوری متصل شود.',
           referencedFiles: [] as string[],
           headCommitHash: undefined as string | undefined,
+          missing: false,
         };
+
+    if (repoId && repoCtx.missing) {
+      return NextResponse.json(
+        {
+          error:
+            'فایل‌های این ریپازیتوری روی سرور یافت نشد. لطفاً از تب «ریپازیتوری» دوباره کلون یا Pull کنید.',
+          repoMissing: true,
+        },
+        { status: 404 }
+      );
+    }
 
     const fullIdeas = formatFullIdeasContext(ideaItems);
     const fullRoadmap = formatFullRoadmapContext(roadmap);

@@ -81,6 +81,17 @@ export async function POST(req: NextRequest) {
       autoSync: false,
     });
 
+    if (repoCtx.missing) {
+      return NextResponse.json(
+        {
+          error:
+            'فایل‌های این ریپازیتوری روی سرور یافت نشد. لطفاً از تب «ریپازیتوری» دوباره کلون یا Pull کنید.',
+          repoMissing: true,
+        },
+        { status: 404 }
+      );
+    }
+
     const systemInstruction = `تو مسئول بررسی پیشرفت واقعی پروژه «${projectName}» بعد از Pull از گیت‌هاب هستی.
 باید **فقط بر اساس شواهد قطعی در فایل‌ها و کامیت‌های جدید ریپازیتوری**:
 1. بررسی کن کدام مراحل تیک‌نخورده نقشه راه واقعاً در کد انجام شده‌اند تا به‌صورت خودکار تیک بخورند.

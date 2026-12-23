@@ -120,7 +120,7 @@ function stripHeavyAttachmentsForStorage(messages: ProjectData['chatHistory']) {
   });
 }
 
-export function saveProjects(projects: ProjectData[]): void {
+export function saveProjects(projects: ProjectData[]): boolean {
   try {
     const slim = projects.map((p) => ({
       ...p,
@@ -172,8 +172,10 @@ export function saveProjects(projects: ProjectData[]): void {
         : undefined,
     }));
     localStorage.setItem(PROJECTS_KEY, JSON.stringify(slim));
-  } catch {
-    // ignore storage quota errors
+    return true;
+  } catch (err) {
+    console.warn('saveProjects failed (storage quota or access error):', err);
+    return false;
   }
 }
 

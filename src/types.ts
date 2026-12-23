@@ -124,6 +124,7 @@ export interface IdeaItem {
   description: string;
   priority: PriorityLevel;
   status: IdeaStatus;
+  goalId?: string;
   prompt?: string;
   targetFiles?: string[];
   commitMessage?: string;
@@ -371,12 +372,80 @@ export interface BackendAnalysis {
   referencedFiles?: string[];
 }
 
+export interface BrowserAssetCheck {
+  url: string;
+  kind: 'script' | 'stylesheet' | 'manifest' | 'icon';
+  status: number;
+  ok: boolean;
+  latencyMs: number;
+}
+
+export interface BrowserProbeResult {
+  requestedUrl: string;
+  finalUrl: string;
+  status: number;
+  ok: boolean;
+  latencyMs: number;
+  isHttps: boolean;
+  contentType: string;
+  redirectChain: string[];
+  canEmbedInIframe: boolean;
+  securityHeaders: {
+    hasCsp: boolean;
+    hasHsts: boolean;
+    hasXContentTypeOptions: boolean;
+    hasReferrerPolicy: boolean;
+    xFrameOptions?: string;
+  };
+  dom: {
+    lang: string;
+    dir: string;
+    title: string;
+    description: string;
+    viewport: string;
+    hasCanonical: boolean;
+    hasOpenGraph: boolean;
+    hasManifest: boolean;
+    h1Count: number;
+    buttonCount: number;
+    emptyButtons: number;
+    linkCount: number;
+    deadLinks: number;
+    formCount: number;
+    inputCount: number;
+    imageCount: number;
+    imagesMissingAlt: number;
+    externalScriptCount: number;
+    duplicateIds: string[];
+    visibleTextChars: number;
+  };
+  assetChecks: BrowserAssetCheck[];
+  hints: string[];
+  probedAt: string;
+}
+
+export interface BrowserTestReport {
+  url: string;
+  viewport: 'mobile' | 'tablet' | 'desktop';
+  score: number;
+  summary: string;
+  workingWell: string[];
+  manualChecklist: string[];
+  issues: Array<Omit<IssueItem, 'id' | 'status' | 'chatHistory'>>;
+  probe: BrowserProbeResult;
+  hasScreenshot?: boolean;
+  usedRepoContext?: boolean;
+  analyzedAt: string;
+}
+
 export interface ProjectReview {
   critique: ProjectCritique | null;
   issues: IssueItem[];
   audit?: ProjectAudit | null;
   monetization?: MonetizationAnalysis | null;
   backendAnalysis?: BackendAnalysis | null;
+  browserTest?: BrowserTestReport | null;
+  liveUrl?: string;
   chatHistory?: ChatMessage[];
   monetizationChatHistory?: ChatMessage[];
   lastCheckedCommit?: string;

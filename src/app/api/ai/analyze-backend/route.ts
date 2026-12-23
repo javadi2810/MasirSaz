@@ -45,16 +45,27 @@ export async function POST(req: NextRequest) {
     const [scan, repoCtx] = await Promise.all([
       scanRepoBackendConnections(repoId),
       buildRepoContext(repoId, {
-        queryText: 'api route server backend database auth middleware',
-        deep: false,
+        queryText: 'api route server backend database auth middleware storage gitService',
+        deep: true,
         provider: config.provider,
         autoSync: false,
       }),
     ]);
 
+    if (repoCtx.missing) {
+      return NextResponse.json(
+        {
+          error:
+            'فایل‌های این ریپازیتوری روی سرور یافت نشد. لطفاً از تب «ریپازیتوری» دوباره کلون یا Pull کنید.',
+          repoMissing: true,
+        },
+        { status: 404 }
+      );
+    }
+
     const scanReport = formatBackendScanForAI(scan);
-    const fullIdeas = formatFullIdeasContext(ideaItems).slice(0, 3000);
-    const fullRoadmap = formatFullRoadmapContext(roadmap).slice(0, 4000);
+    const fullIdeas = formatFullIdeasContext(ideaItems).slice(0, 6000);
+    const fullRoadmap = formatFullRoadmapContext(roadmap).slice(0, 8000);
 
     const systemInstruction = `تو یک معمار ارشد فول‌استک (Senior Full-Stack Architect) و مدرس دقیق فارسی‌زبان هستی.
 وظیفه تو این است که پروژه «${projectName}» را **فقط بر اساس کد واقعی و گزارش اسکن واقعی ریپازیتوری** تحلیل کنی و با شفافیت کامل به کاربر بگویی:
@@ -111,8 +122,8 @@ export async function POST(req: NextRequest) {
       ideas.trim() ? `یادداشت کاربر:\n${ideas.slice(0, 1500)}` : '',
       `ایده‌های ساختاریافته:\n${fullIdeas}`,
       `نقشه راه فعلی:\n${fullRoadmap}`,
-      `گزارش اسکن واقعی بک‌اند و اتصالات:\n${scanReport.slice(0, 14000)}`,
-      `خلاصه ساختار ریپازیتوری:\n${repoCtx.text.slice(0, 12000)}`,
+      `گزارش اسکن واقعی بک‌اند و اتصالات:\n${scanReport}`,
+      `کد و ساختار کامل ریپازیتوری:\n${repoCtx.text}`,
     ]
       .filter(Boolean)
       .join('\n\n==================\n\n');

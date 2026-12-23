@@ -30,6 +30,17 @@ export async function POST(req: NextRequest) {
       autoSync: false,
     });
 
+    if (repoId && repoCtx.missing) {
+      return NextResponse.json(
+        {
+          error:
+            'فایل‌های این ریپازیتوری روی سرور یافت نشد. لطفاً از تب «ریپازیتوری» دوباره کلون یا Pull کنید.',
+          repoMissing: true,
+        },
+        { status: 404 }
+      );
+    }
+
     const systemInstruction = `تو یک معمار نرم‌افزار هستی و داری با کاربر درباره یک ایراد مشخص در پروژه‌اش صحبت می‌کنی.
 کاربر ممکن است بپرسد چرا این ایراد مهم است، بگوید راه‌حل ساده‌تری می‌خواهد، یا بخواهد پرامپت و کامیت این ایراد را تغییر دهد.
 

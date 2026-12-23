@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   FolderGit2,
   GitBranch,
   Lightbulb,
@@ -12,10 +14,12 @@ import {
   Menu,
   MessageSquare,
   Moon,
+  MoreVertical,
   Palette,
   Plus,
   RefreshCw,
   ScanSearch,
+  Search,
   Settings,
   Sun,
   Trash2,
@@ -137,7 +141,7 @@ export function MasirSazApp() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [newProjectOpen, setNewProjectOpen] = useState(false);
   const [siteGuideOpen, setSiteGuideOpen] = useState(false);
-  const [quickPulling, setQuickPulling] = useState(false);
+  const [quickPullingIds, setQuickPullingIds] = useState<Record<string, boolean>>({});
   const [syncingProjectIds, setSyncingProjectIds] = useState<Record<string, boolean>>({});
   const [reviewLoadingIds, setReviewLoadingIds] = useState<Record<string, boolean>>({});
   const [reviewErrorsById, setReviewErrorsById] = useState<Record<string, string>>({});
@@ -199,8 +203,11 @@ export function MasirSazApp() {
   // Cross-tab navigation between Ideas and Roadmap
   const [focusIdeaId, setFocusIdeaId] = useState<string | null>(null);
   const [roadmapIdeaFilter, setRoadmapIdeaFilter] = useState<number | null>(null);
-  const [linkingIdeas, setLinkingIdeas] = useState(false);
-  const [generatingRoadmap, setGeneratingRoadmap] = useState(false);
+  const [linkingIdeaIds, setLinkingIdeaIds] = useState<Record<string, boolean>>({});
+  const [generatingRoadmapIds, setGeneratingRoadmapIds] = useState<Record<string, boolean>>({});
+  const [sidebarRepoSearch, setSidebarRepoSearch] = useState('');
+  const [openSidebarMenuId, setOpenSidebarMenuId] = useState<string | null>(null);
+  const [repoBarExpanded, setRepoBarExpanded] = useState(false);
   const [pendingAutoClone, setPendingAutoClone] = useState<{
     projectId: string;
     url: string;
@@ -215,14 +222,22 @@ export function MasirSazApp() {
     return saveAISettings(next);
   }, []);
 
+  const toastTimerRef = useRef<number | null>(null);
   const showToast = (text: string, tone: 'ok' | 'err' = 'ok') => {
     setToast({ text, tone });
-    window.setTimeout(() => setToast(null), 2600);
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => setToast(null), 2800);
   };
 
   useEffect(() => {
     if (!hydrated) return;
-    saveProjects(projects);
+    const ok = saveProjects(projects);
+    if (!ok) {
+      showToast(
+        'حافظه مرورگر پر شده است؛ ممکن است آخرین تغییرات همه ریپازیتوری‌ها ذخیره نشده باشد. پروژه غیرضروری یا فایل سنگین را پاک کنید.',
+        'err'
+      );
+    }
   }, [projects, hydrated]);
 
   useEffect(() => {
@@ -465,6 +480,9 @@ export function MasirSazApp() {
     [projects, activeProjectId]
   );
 
+  const quickPulling = Boolean(quickPullingIds[activeProject.id]);
+  const linkingIdeas = Boolean(linkingIdeaIds[activeProject.id]);
+  const generatingRoadmap = Boolean(generatingRoadmapIds[activeProject.id]);
   const syncingAfterPull = Boolean(syncingProjectIds[activeProject.id]);
   const reviewLoading = Boolean(reviewLoadingIds[activeProject.id]);
   const reviewError = reviewErrorsById[activeProject.id] || '';
@@ -765,25 +783,26 @@ export function MasirSazApp() {
   };
 
   const handleAutoLinkIdeasToRoadmap = async () => {
-    if (linkingIdeas) return;
-    const ideaItems = normalizeIdeaNumbers(activeProject.ideaItems || []);
+    const targetProject = activeProject;
+    const targetProjectId = targetProject.id;
+    if (linkingIdeaIds[targetProjectId]) return;
+    const ideaItems = normalizeIdeaNumbers(targetProject.ideaItems || []);
     if (ideaItems.length === 0) {
       showToast('ابتدا حداقل یک ایده ثبت کنید.', 'err');
       return;
     }
-    const hasStages = (activeProject.roadmap.phases || []).some((ph) => ph.stages.length > 0);
+    const hasStages = (targetProject.roadmap.phases || []).some((ph) => ph.stages.length > 0);
     if (!hasStages) {
       showToast('هنوز مرحله‌ای در نقشه راه وجود ندارد.', 'err');
       return;
     }
-    setLinkingIdeas(true);
+    setLinkingIdeaIds((prev) => ({ ...prev, [targetProjectId]: true }));
     try {
-      const targetProjectId = activeProject.id;
       const res = await linkIdeasToRoadmapApi({
-        settings: aiSettings,
-        projectName: activeProject.name,
+        settings: aiSettingsRef.current,
+        projectName: targetProject.name,
         ideaItems,
-        roadmap: activeProject.roadmap,
+        roadmap: targetProject.roadmap,
       });
 
       const linkedIdeaIds = new Set<string>();
@@ -841,13 +860,14 @@ export function MasirSazApp() {
         'err'
       );
     } finally {
-      setLinkingIdeas(false);
+      setLinkingIdeaIds((prev) => ({ ...prev, [targetProjectId]: false }));
     }
   };
 
   const handleGenerateRoadmapFromGoals = async (mode: 'create' | 'update') => {
-    if (generatingRoadmap) return;
     const targetProject = activeProject;
+    const targetProjectId = targetProject.id;
+    if (generatingRoadmapIds[targetProjectId]) return;
     const goals = targetProject.goals || [];
     const ideaItems = normalizeIdeaNumbers(targetProject.ideaItems || []);
     if (
@@ -859,7 +879,7 @@ export function MasirSazApp() {
       showToast('ابتدا حداقل یک هدف، ایده یا ریپازیتوری اضافه کنید.', 'err');
       return;
     }
-    setGeneratingRoadmap(true);
+    setGeneratingRoadmapIds((prev) => ({ ...prev, [targetProjectId]: true }));
     try {
       const res = await generateRoadmapApi({
         settings: aiSettingsRef.current,
@@ -921,7 +941,7 @@ export function MasirSazApp() {
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'خطا در ساخت نقشه راه.', 'err');
     } finally {
-      setGeneratingRoadmap(false);
+      setGeneratingRoadmapIds((prev) => ({ ...prev, [targetProjectId]: false }));
     }
   };
 
@@ -1371,17 +1391,28 @@ export function MasirSazApp() {
   };
 
   const handleDeleteProject = (id: string) => {
-    if (projects.length <= 1) return;
-    const remaining = projects.filter((p) => p.id !== id);
+    const current = projectsRef.current;
+    if (current.length <= 1) return;
+    const remaining = current.filter((p) => p.id !== id);
+    if (remaining.length === current.length) return;
     setProjects(remaining);
-    if (activeProjectId === id) {
-      setActiveProjectId(remaining[0].id);
-    }
+    setActiveProjectId((curr) => (curr === id ? remaining[0].id : curr));
     showToast('پروژه حذف شد.');
   };
 
-  const handleRepoSynced = (repo: RepoSummary, url: string) => {
+  const handleRepoSynced = (
+    repo: RepoSummary,
+    url: string,
+    sourceProjectId?: string
+  ) => {
     const nextCommit = repo.commits?.[0]?.hash || '';
+    const originProject =
+      (sourceProjectId
+        ? projectsRef.current.find((p) => p.id === sourceProjectId)
+        : undefined) ||
+      projectsRef.current.find((p) => p.id === activeProjectId) ||
+      activeProject;
+
     const markSynced = () =>
       setRepoSyncStatuses((prev) => ({
         ...prev,
@@ -1399,10 +1430,10 @@ export function MasirSazApp() {
         },
       }));
 
-    // 1. If another project already owns this repository, switch to it instead of overwriting activeProject
+    // 1. If another project already owns this repository, switch to it instead of overwriting originProject
     const existingOwner = projectsRef.current.find(
       (p) =>
-        p.id !== activeProject.id &&
+        p.id !== originProject.id &&
         ((p.repoId && p.repoId === repo.id) ||
           (p.repoUrl && p.repoUrl.toLowerCase() === url.toLowerCase()))
     );
@@ -1418,13 +1449,20 @@ export function MasirSazApp() {
         prev.map((p) => (p.id === existingOwner.id ? updatedExisting : p))
       );
       setActiveProjectId(existingOwner.id);
+      setRefineTarget(null);
+      setRefineIssueId(null);
+      setRefineIdeaId(null);
+      setEditTarget(null);
+      setFocusIdeaId(null);
+      setRoadmapIdeaFilter(null);
+      setShowSyncReport(false);
       markSynced();
       showToast(`به پروژه «${existingOwner.name}» منتقل شدید.`);
       return;
     }
 
-    // 2. If activeProject already belongs to a DIFFERENT repo, create a dedicated new project for the new repo
-    if (activeProject.repoId && activeProject.repoId !== repo.id) {
+    // 2. If originProject already belongs to a DIFFERENT repo, create a dedicated new project for the new repo
+    if (originProject.repoId && originProject.repoId !== repo.id) {
       const now = new Date().toISOString();
       const newProject: ProjectData = {
         id: makeId('proj'),
@@ -1444,14 +1482,21 @@ export function MasirSazApp() {
       };
       setProjects((prev) => [newProject, ...prev]);
       setActiveProjectId(newProject.id);
+      setRefineTarget(null);
+      setRefineIssueId(null);
+      setRefineIdeaId(null);
+      setEditTarget(null);
+      setFocusIdeaId(null);
+      setRoadmapIdeaFilter(null);
+      setShowSyncReport(false);
       markSynced();
       showToast(`پروژه جداگانه «${repo.repo}» ساخته شد و همه بخش‌ها روی آن تنظیم شدند.`);
       void runProjectReview(newProject, { silent: true });
       return;
     }
 
-    // 3. Otherwise update activeProject (first repo attached or same repo pulled)
-    const prevProject = activeProject;
+    // 3. Otherwise update originProject (first repo attached or same repo pulled)
+    const prevProject = originProject;
     const prevReviewedRepo = prevProject.review?.lastReviewedRepoId;
     const prevReviewedCommit =
       prevProject.review?.lastReviewedCommit ||
@@ -1519,27 +1564,29 @@ export function MasirSazApp() {
   ]);
 
   const handleQuickPull = async () => {
-    if ((!activeProject.repoId && !activeProject.repoUrl) || quickPulling) {
+    const targetProject = activeProject;
+    const targetProjectId = targetProject.id;
+    if ((!targetProject.repoId && !targetProject.repoUrl) || quickPullingIds[targetProjectId]) {
       setActiveTab('repo');
       return;
     }
-    setQuickPulling(true);
+    setQuickPullingIds((prev) => ({ ...prev, [targetProjectId]: true }));
     try {
       let res: { repo: RepoSummary };
-      if (activeProject.repoId) {
+      if (targetProject.repoId) {
         try {
-          res = await pullRepoApi(activeProject.repoId, aiSettingsRef.current);
+          res = await pullRepoApi(targetProject.repoId, aiSettingsRef.current);
         } catch (pullErr) {
-          if (activeProject.repoUrl) {
-            res = await cloneRepoApi(activeProject.repoUrl, aiSettingsRef.current);
+          if (targetProject.repoUrl) {
+            res = await cloneRepoApi(targetProject.repoUrl, aiSettingsRef.current);
           } else {
             throw pullErr;
           }
         }
       } else {
-        res = await cloneRepoApi(activeProject.repoUrl, aiSettingsRef.current);
+        res = await cloneRepoApi(targetProject.repoUrl, aiSettingsRef.current);
       }
-      handleRepoSynced(res.repo, res.repo.url);
+      handleRepoSynced(res.repo, res.repo.url, targetProjectId);
       setRepoSyncStatuses((prev) => ({
         ...prev,
         [res.repo.id]: {
@@ -1557,7 +1604,7 @@ export function MasirSazApp() {
       }));
       showToast('Pull انجام شد؛ در حال بررسی خودکار پیشرفت و نقد کد...');
       await handleSyncAfterPull({
-        ...activeProject,
+        ...targetProject,
         repoId: res.repo.id,
         repoUrl: res.repo.url,
         repoMeta: res.repo,
@@ -1565,7 +1612,7 @@ export function MasirSazApp() {
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'خطا در Pull ریپازیتوری.', 'err');
     } finally {
-      setQuickPulling(false);
+      setQuickPullingIds((prev) => ({ ...prev, [targetProjectId]: false }));
     }
   };
 
@@ -1810,125 +1857,190 @@ export function MasirSazApp() {
             </button>
           </div>
         )}
+        {projects.length >= 5 && (
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 text-zinc-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              value={sidebarRepoSearch}
+              onChange={(e) => setSidebarRepoSearch(e.target.value)}
+              placeholder="جست‌وجو بین پروژه‌ها..."
+              className="w-full rounded-lg border border-zinc-200 dark:border-white/[0.08] bg-zinc-50 dark:bg-[#09090b] pr-8 pl-2.5 py-1.5 text-base sm:text-xs text-zinc-900 dark:text-[#f4f4f5] placeholder:text-zinc-400 focus:outline-none focus:border-[#00d294]"
+            />
+          </div>
+        )}
         <div className="space-y-1.5 max-h-56 overflow-y-auto">
-          {projects.map((p) => {
-            const isActive = p.id === activeProject.id;
-            const syncInfo = p.repoId ? repoSyncStatuses[p.repoId] : undefined;
-            const isPullingThis = Boolean(pullingProjectIds[p.id]);
-            const hasGitSource = Boolean(p.repoId || p.repoUrl);
-            const repoLabel = p.repoMeta ? `${p.repoMeta.owner}/${p.repoMeta.repo}` : '';
-            return (
-              <div
-                key={p.id}
-                className={`group flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-xs transition-colors border ${
-                  isActive
-                    ? 'bg-emerald-500/[0.06] dark:bg-[#00d294]/[0.05] text-zinc-900 dark:text-[#f4f4f5] border-emerald-500/30 dark:border-[#00d294]/30 font-semibold'
-                    : 'text-zinc-700 dark:text-[#a1a1aa] border-transparent hover:bg-zinc-100 dark:hover:bg-white/[0.03] hover:dark:text-[#f4f4f5]'
-                }`}
-              >
-                <button
-                  type="button"
-                  onClick={() => handleSelectProject(p)}
-                  className="flex-1 min-w-0 flex items-start gap-2 text-right cursor-pointer"
+          {projects
+            .filter((p) => {
+              const q = sidebarRepoSearch.trim().toLowerCase();
+              if (!q) return true;
+              const repoLabel = p.repoMeta ? `${p.repoMeta.owner}/${p.repoMeta.repo}` : '';
+              return (
+                p.name.toLowerCase().includes(q) ||
+                repoLabel.toLowerCase().includes(q)
+              );
+            })
+            .map((p) => {
+              const isActive = p.id === activeProject.id;
+              const syncInfo = p.repoId ? repoSyncStatuses[p.repoId] : undefined;
+              const isPullingThis = Boolean(pullingProjectIds[p.id]);
+              const hasGitSource = Boolean(p.repoId || p.repoUrl);
+              const repoLabel = p.repoMeta ? `${p.repoMeta.owner}/${p.repoMeta.repo}` : '';
+              const isMenuOpen = openSidebarMenuId === p.id;
+              return (
+                <div
+                  key={p.id}
+                  className={`relative flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-xs transition-colors border ${
+                    isActive
+                      ? 'bg-emerald-500/[0.06] dark:bg-[#00d294]/[0.05] text-zinc-900 dark:text-[#f4f4f5] border-emerald-500/30 dark:border-[#00d294]/30 font-semibold'
+                      : 'text-zinc-700 dark:text-[#a1a1aa] border-transparent hover:bg-zinc-100 dark:hover:bg-white/[0.03] hover:dark:text-[#f4f4f5]'
+                  }`}
                 >
-                  <span className="mt-1 shrink-0">
-                    {p.repoId ? (
-                      syncInfo?.state === 'needs_pull' ? (
-                        <span
-                          title="تغییر جدید روی گیت‌هاب ثبت شده — نیاز به Pull"
-                          className="block w-2 h-2 rounded-full bg-amber-500 animate-pulse"
-                        />
-                      ) : syncInfo?.state === 'synced' ? (
-                        <CheckCircle2
-                          className="w-4 h-4 text-emerald-600 dark:text-[#00d294]"
-                          aria-label="گیت‌هاب و فایل کلون‌شده کاملاً یکی و به‌روز هستند"
-                        />
-                      ) : syncInfo?.state === 'checking' || isPullingThis ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600 dark:text-[#00d294]" />
-                      ) : (
+                  <button
+                    type="button"
+                    onClick={() => handleSelectProject(p)}
+                    className="flex-1 min-w-0 flex items-start gap-2 text-right cursor-pointer"
+                  >
+                    <span className="mt-1 shrink-0">
+                      {p.repoId ? (
+                        syncInfo?.state === 'needs_pull' ? (
+                          <span
+                            title="تغییر جدید روی گیت‌هاب ثبت شده — نیاز به Pull"
+                            className="block w-2 h-2 rounded-full bg-amber-500 animate-pulse"
+                          />
+                        ) : syncInfo?.state === 'synced' ? (
+                          <CheckCircle2
+                            className="w-4 h-4 text-emerald-600 dark:text-[#00d294]"
+                            aria-label="گیت‌هاب و فایل کلون‌شده کاملاً یکی و به‌روز هستند"
+                          />
+                        ) : syncInfo?.state === 'checking' || isPullingThis ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600 dark:text-[#00d294]" />
+                        ) : (
+                          <GitBranch
+                            className="w-3.5 h-3.5 text-zinc-400 dark:text-[#a1a1aa]"
+                            aria-label={syncInfo?.error || 'متصل به گیت‌هاب'}
+                          />
+                        )
+                      ) : p.repoUrl ? (
                         <GitBranch
                           className="w-3.5 h-3.5 text-zinc-400 dark:text-[#a1a1aa]"
-                          aria-label={syncInfo?.error || 'متصل به گیت‌هاب'}
+                          aria-label="دارای لینک گیت‌هاب — آماده Pull/کلون"
                         />
-                      )
-                    ) : p.repoUrl ? (
-                      <GitBranch
-                        className="w-3.5 h-3.5 text-zinc-400 dark:text-[#a1a1aa]"
-                        aria-label="دارای لینک گیت‌هاب — آماده Pull/کلون"
-                      />
-                    ) : (
-                      <span
-                        title="به گیت‌هاب متصل نیست"
-                        className="block w-2 h-2 rounded-full bg-zinc-300 dark:bg-zinc-700"
-                      />
-                    )}
-                  </span>
-                  <span className="min-w-0 flex-1 space-y-0.5">
-                    <span className="block truncate">{p.name}</span>
-                    {repoLabel && (
-                      <span
-                        dir="ltr"
-                        className="block text-[10px] font-mono text-zinc-400 dark:text-[#a1a1aa] truncate text-right"
-                      >
-                        {repoLabel}
-                      </span>
-                    )}
-                  </span>
-                </button>
+                      ) : (
+                        <span
+                          title="به گیت‌هاب متصل نیست"
+                          className="block w-2 h-2 rounded-full bg-zinc-300 dark:bg-zinc-700"
+                        />
+                      )}
+                    </span>
+                    <span className="min-w-0 flex-1 space-y-0.5">
+                      <span className="block truncate">{p.name}</span>
+                      {repoLabel && (
+                        <span
+                          dir="ltr"
+                          className="block text-[10px] font-mono text-zinc-400 dark:text-[#a1a1aa] truncate text-right"
+                        >
+                          {repoLabel}
+                        </span>
+                      )}
+                    </span>
+                  </button>
 
-                <div className="flex items-center gap-1 shrink-0">
+                  {(hasGitSource || projects.length > 1) && (
+                    <div className="shrink-0">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setOpenSidebarMenuId(isMenuOpen ? null : p.id);
+                        }}
+                        aria-label={`گزینه‌های ${p.name}`}
+                        className="p-1 rounded-lg text-zinc-400 hover:text-zinc-800 dark:hover:text-[#f4f4f5] hover:bg-zinc-200/60 dark:hover:bg-white/[0.08] cursor-pointer"
+                      >
+                        {isPullingThis ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600 dark:text-[#00d294]" />
+                        ) : (
+                          <MoreVertical className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+        </div>
+        {(() => {
+          const menuProject = openSidebarMenuId
+            ? projects.find((item) => item.id === openSidebarMenuId) || null
+            : null;
+          if (!menuProject) return null;
+          const isPullingThis = Boolean(pullingProjectIds[menuProject.id]);
+          const hasGitSource = Boolean(menuProject.repoId || menuProject.repoUrl);
+          return (
+            <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-3 sm:p-4">
+              <div
+                className="fixed inset-0 bg-black/55 backdrop-blur-[2px]"
+                onClick={() => setOpenSidebarMenuId(null)}
+                aria-hidden="true"
+              />
+              <div className="relative z-10 w-full max-w-xs rounded-2xl border border-zinc-200 dark:border-white/[0.12] bg-white dark:bg-[#18181b] shadow-2xl overflow-hidden">
+                <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-zinc-100 dark:border-white/[0.08]">
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-zinc-900 dark:text-[#f4f4f5] truncate">
+                      {menuProject.name}
+                    </div>
+                    {menuProject.repoMeta && (
+                      <div
+                        dir="ltr"
+                        className="text-[10.5px] font-mono text-zinc-500 dark:text-[#a1a1aa] truncate text-right"
+                      >
+                        {menuProject.repoMeta.owner}/{menuProject.repoMeta.repo}
+                      </div>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setOpenSidebarMenuId(null)}
+                    aria-label="بستن"
+                    className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-800 dark:hover:text-white cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <div className="py-1.5">
                   {hasGitSource && (
                     <button
                       type="button"
                       disabled={isPullingThis}
                       onClick={(e) => {
                         e.stopPropagation();
-                        void handlePullProjectFromSidebar(p);
+                        setOpenSidebarMenuId(null);
+                        void handlePullProjectFromSidebar(menuProject);
                       }}
-                      title={
-                        syncInfo?.state === 'needs_pull'
-                          ? syncInfo.status?.remoteHash
-                            ? `نسخه گیت‌هاب (${syncInfo.status.remoteHash}) جدیدتر است — کلیک برای Pull`
-                            : 'کلیک برای Pull آخرین تغییرات از گیت‌هاب'
-                          : syncInfo?.state === 'synced'
-                          ? syncInfo.status?.localHash
-                            ? `همگام (${syncInfo.status.localHash}) — کلیک برای Pull مجدد`
-                            : 'به‌روز — کلیک برای Pull مجدد'
-                          : p.repoId
-                          ? 'کلیک برای Pull آخرین تغییرات این پروژه'
-                          : 'کلیک برای کلون و دریافت این پروژه از گیت‌هاب'
-                      }
-                      aria-label={`Pull ${p.name}`}
-                      className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[10px] font-semibold transition-colors cursor-pointer whitespace-nowrap disabled:opacity-55 ${
-                        syncInfo?.state === 'needs_pull'
-                          ? 'bg-amber-500/15 text-emerald-700 dark:text-[#00d294] border-amber-500/40 hover:bg-emerald-500/25'
-                          : 'bg-emerald-500/10 dark:bg-[#00d294]/10 text-emerald-700 dark:text-[#00d294] border-emerald-500/30 dark:border-[#00d294]/30 hover:bg-emerald-500/20 dark:hover:bg-[#00d294]/20'
-                      }`}
+                      className="w-full flex items-center gap-2.5 px-4 py-3 text-xs font-medium text-emerald-700 dark:text-[#00d294] hover:bg-zinc-50 dark:hover:bg-white/[0.06] disabled:opacity-50 text-right cursor-pointer"
                     >
-                      {isPullingThis ? (
-                        <Loader2 className="w-2.5 h-2.5 animate-spin" />
-                      ) : (
-                        <RefreshCw className="w-2.5 h-2.5" />
-                      )}
-                      <span>{p.repoId ? 'Pull' : 'کلون'}</span>
+                      <RefreshCw className="w-4 h-4" />
+                      <span>{menuProject.repoId ? 'دریافت تغییرات (Pull)' : 'کلون مخزن'}</span>
                     </button>
                   )}
-
                   {projects.length > 1 && (
                     <button
                       type="button"
-                      onClick={() => handleDeleteProject(p.id)}
-                      aria-label={`حذف ${p.name}`}
-                      className="opacity-100 lg:opacity-0 lg:group-hover:opacity-100 p-1 text-zinc-400 hover:text-red-500 transition-opacity cursor-pointer"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setOpenSidebarMenuId(null);
+                        handleDeleteProject(menuProject.id);
+                      }}
+                      className="w-full flex items-center gap-2.5 px-4 py-3 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-500/10 text-right cursor-pointer"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Trash2 className="w-4 h-4" />
+                      <span>حذف پروژه</span>
                     </button>
                   )}
                 </div>
               </div>
-            );
-          })}
-        </div>
+            </div>
+          );
+        })()}
       </div>
 
       {/* Navigation */}
@@ -2157,6 +2269,90 @@ export function MasirSazApp() {
               : 'pt-4 sm:pt-8 pb-24 lg:pb-10 space-y-4 sm:space-y-6'
           }`}
         >
+          {/* Compact active-repo switcher bar (collapsible on mobile, horizontal slider on desktop) */}
+          {projects.length > 1 && (
+            <div className="space-y-2">
+              {/* Mobile compact collapsible trigger */}
+              <button
+                type="button"
+                onClick={() => setRepoBarExpanded((v) => !v)}
+                className="sm:hidden w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-zinc-200 dark:border-white/[0.08] bg-white dark:bg-[#18181b] text-xs cursor-pointer"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500 dark:bg-[#00d294] shrink-0" />
+                  <span className="text-zinc-500 dark:text-[#a1a1aa] shrink-0">مخزن فعال:</span>
+                  <span
+                    dir="ltr"
+                    className="font-mono font-semibold text-zinc-900 dark:text-[#f4f4f5] truncate"
+                  >
+                    {activeProject.repoMeta ? activeProject.repoMeta.repo : activeProject.name}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0 text-zinc-500 dark:text-[#a1a1aa]">
+                  <span className="text-[10.5px] tabular-nums">({projects.length})</span>
+                  {repoBarExpanded ? (
+                    <ChevronUp className="w-4 h-4" />
+                  ) : (
+                    <ChevronDown className="w-4 h-4" />
+                  )}
+                </div>
+              </button>
+
+              {/* Slider pills: collapsible on mobile, always visible horizontal slider on desktop */}
+              <div
+                className={`${
+                  repoBarExpanded ? 'block' : 'hidden'
+                } sm:block`}
+              >
+                <div className="flex items-center gap-2 overflow-x-auto snap-x pb-1 -mx-1 px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                  <span className="hidden sm:inline text-[11px] font-medium text-zinc-500 dark:text-[#a1a1aa] whitespace-nowrap shrink-0">
+                    ریپازیتوری فعال:
+                  </span>
+                  {projects.map((p) => {
+                    const isCurrent = p.id === activeProject.id;
+                    const syncState = p.repoId ? repoSyncStatuses[p.repoId]?.state : undefined;
+                    const label = p.repoMeta ? p.repoMeta.repo : p.name;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => {
+                          handleSelectProject(p);
+                          setRepoBarExpanded(false);
+                        }}
+                        className={`snap-start inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                          isCurrent
+                            ? 'bg-emerald-50 dark:bg-[#00d294]/[0.12] border-emerald-500/40 dark:border-[#00d294]/40 text-emerald-800 dark:text-[#00d294]'
+                            : 'bg-white dark:bg-[#18181b] border-zinc-200 dark:border-white/[0.08] text-zinc-600 dark:text-[#a1a1aa] hover:text-zinc-900 dark:hover:text-[#f4f4f5]'
+                        }`}
+                      >
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                            syncState === 'needs_pull'
+                              ? 'bg-amber-400'
+                              : p.repoId
+                              ? isCurrent
+                                ? 'bg-emerald-500 dark:bg-[#00d294]'
+                                : 'bg-zinc-400 dark:bg-zinc-500'
+                              : 'bg-zinc-300 dark:bg-zinc-600'
+                          }`}
+                        />
+                        <span dir="ltr" className="font-mono max-w-[140px] truncate">
+                          {label}
+                        </span>
+                        {p.repoMeta?.fileCount ? (
+                          <span className="text-[10px] opacity-70 tabular-nums">
+                            ({p.repoMeta.fileCount})
+                          </span>
+                        ) : null}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Post-pull auto-sync report banner */}
           {showSyncReport && activeProject.lastSyncReport && (
             <section className="rounded-xl border border-amber-500/30 bg-emerald-50/60 dark:bg-[#18181b] p-4 space-y-3">
@@ -2223,35 +2419,55 @@ export function MasirSazApp() {
             </section>
           )}
 
-          {activeTab === 'roadmap' && (
-            <RoadmapView
-              key={activeProject.id}
-              project={activeProject}
-              syncingAfterPull={syncingAfterPull}
-              onSyncAfterPull={() => void handleSyncAfterPull(activeProject)}
-              onToggleStageDone={handleToggleStageDone}
-              onOpenRefine={(phase, stage) =>
-                setRefineTarget({ phaseId: phase.id, stageId: stage.id })
-              }
-              onOpenEditStage={(phase, stage) => setEditTarget({ phase, stage })}
-              onDeleteStage={handleDeleteStage}
-              onAddPhase={handleAddPhase}
-              onUpdateGoals={(goals: GoalItem[]) =>
-                updateProjectById(activeProject.id, (p) => ({ ...p, goals }))
-              }
-              generatingRoadmap={generatingRoadmap}
-              onGenerateRoadmapFromGoals={(mode) => void handleGenerateRoadmapFromGoals(mode)}
-              initialIdeaFilter={roadmapIdeaFilter}
-              onClearInitialIdeaFilter={handleClearRoadmapIdeaFilter}
-              onJumpToIdea={(ideaId) => {
-                setFocusIdeaId(ideaId);
-                setActiveTab('ideas');
-              }}
-              onGoToIdeas={() => setActiveTab('ideas')}
-              linkingIdeas={linkingIdeas}
-              onAutoLinkIdeas={() => void handleAutoLinkIdeasToRoadmap()}
-            />
-          )}
+          {activeTab === 'roadmap' && (() => {
+            const boundId = activeProject.id;
+            return (
+              <RoadmapView
+                key={boundId}
+                project={activeProject}
+                syncingAfterPull={syncingAfterPull}
+                onSyncAfterPull={() => void handleSyncAfterPull(activeProject)}
+                onToggleStageDone={handleToggleStageDone}
+                onOpenRefine={(phase, stage) =>
+                  setRefineTarget({ phaseId: phase.id, stageId: stage.id })
+                }
+                onOpenEditStage={(phase, stage) => setEditTarget({ phase, stage })}
+                onDeleteStage={handleDeleteStage}
+                onAddPhase={handleAddPhase}
+                onUpdateGoals={(goals: GoalItem[]) =>
+                  updateProjectById(boundId, (p) => ({ ...p, goals }))
+                }
+                onAddIdeaForGoal={(goalId, title, description, priority) => {
+                  updateProjectById(boundId, (p) => {
+                    const current = normalizeIdeaNumbers(p.ideaItems || []);
+                    const nextItem: IdeaItem = {
+                      id: makeId('idea'),
+                      number: getNextIdeaNumber(current),
+                      title,
+                      description,
+                      priority,
+                      goalId,
+                      status: 'idea',
+                      createdAt: new Date().toISOString(),
+                    };
+                    return { ...p, ideaItems: [nextItem, ...current] };
+                  });
+                  showToast(`ایده «${title}» به هدف اضافه شد.`);
+                }}
+                generatingRoadmap={generatingRoadmap}
+                onGenerateRoadmapFromGoals={(mode) => void handleGenerateRoadmapFromGoals(mode)}
+                initialIdeaFilter={roadmapIdeaFilter}
+                onClearInitialIdeaFilter={handleClearRoadmapIdeaFilter}
+                onJumpToIdea={(ideaId) => {
+                  setFocusIdeaId(ideaId);
+                  setActiveTab('ideas');
+                }}
+                onGoToIdeas={() => setActiveTab('ideas')}
+                linkingIdeas={linkingIdeas}
+                onAutoLinkIdeas={() => void handleAutoLinkIdeasToRoadmap()}
+              />
+            );
+          })()}
 
           {activeTab === 'review' && (() => {
             const boundId = activeProject.id;
@@ -2303,6 +2519,16 @@ export function MasirSazApp() {
                     review: {
                       ...(p.review || { critique: null, issues: [] }),
                       backendAnalysis,
+                    },
+                  }))
+                }
+                onSaveBrowserTest={(browserTest, liveUrl) =>
+                  updateProjectById(boundId, (p) => ({
+                    ...p,
+                    review: {
+                      ...(p.review || { critique: null, issues: [] }),
+                      browserTest,
+                      liveUrl,
                     },
                   }))
                 }
@@ -2476,10 +2702,16 @@ export function MasirSazApp() {
             <RepoView
               key={activeProject.id}
               project={activeProject}
+              projects={projects}
+              repoSyncStatuses={repoSyncStatuses}
+              pullingProjectIds={pullingProjectIds}
               settings={aiSettings}
               syncingAfterPull={syncingAfterPull}
               onSyncAfterPull={() => void handleSyncAfterPull(activeProject)}
               onRepoSynced={handleRepoSynced}
+              onSelectProject={handleSelectProject}
+              onPullProject={(target) => void handlePullProjectFromSidebar(target)}
+              onDeleteProject={handleDeleteProject}
               autoCloneUrl={
                 pendingAutoClone?.projectId === activeProject.id ? pendingAutoClone.url : null
               }
@@ -2511,6 +2743,7 @@ export function MasirSazApp() {
 
       {/* Per-stage AI refinement drawer */}
       <StageRefineDrawer
+        key={activeProject.id}
         open={Boolean(refineTarget)}
         onClose={() => setRefineTarget(null)}
         phaseTitle={activeRefinePhase?.title || ''}
@@ -2525,6 +2758,7 @@ export function MasirSazApp() {
 
       {/* Per-issue AI refinement drawer */}
       <IssueRefineDrawer
+        key={activeProject.id}
         open={Boolean(refineIssueId)}
         onClose={() => setRefineIssueId(null)}
         issue={activeRefineIssue}
@@ -2537,6 +2771,7 @@ export function MasirSazApp() {
 
       {/* Per-idea AI chat & prompt drawer */}
       <IdeaRefineDrawer
+        key={activeProject.id}
         open={Boolean(refineIdeaId)}
         onClose={() => setRefineIdeaId(null)}
         idea={activeRefineIdea}

@@ -1,0 +1,2093 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  BookOpen,
+  CheckCircle2,
+  FolderGit2,
+  GitBranch,
+  Lightbulb,
+  ListChecks,
+  Loader2,
+  Menu,
+  MessageSquare,
+  Moon,
+  Palette,
+  Plus,
+  RefreshCw,
+  ScanSearch,
+  Settings,
+  Sun,
+  Trash2,
+  X,
+} from 'lucide-react';
+import type {
+  ActiveTab,
+  AISettings,
+  AuditSuggestedIdea,
+  ChatMessage,
+  IdeaItem,
+  IssueItem,
+  PriorityLevel,
+  ProjectCritique,
+  ProjectData,
+  ProjectRoadmap,
+  RepoSummary,
+  RoadmapPhase,
+  StageItem,
+  SyncReport,
+} from '@/types';
+import {
+  checkRepoUpdatesApi,
+  fetchClonedRepos,
+  fetchHealth,
+  linkIdeasToRoadmapApi,
+  pullRepoApi,
+  reviewProjectApi,
+  runFinalAuditApi,
+  syncAfterPullApi,
+  type RemoteUpdateStatus,
+} from '@/lib/api';
+import {
+  createDefaultProject,
+  DEFAULT_AI_SETTINGS,
+  getNextIdeaNumber,
+  getRoadmapStats,
+  loadActiveProjectId,
+  loadAISettings,
+  loadProjects,
+  loadTheme,
+  makeId,
+  normalizeIdeaNumbers,
+  saveActiveProjectId,
+  saveAISettings,
+  saveProjects,
+  saveTheme,
+} from '@/lib/storage';
+import { RoadmapView } from '@/components/RoadmapView';
+import { ReviewView } from '@/components/ReviewView';
+import { DesignStudioView } from '@/components/DesignStudioView';
+import { IdeasView } from '@/components/IdeasView';
+import { ChatView } from '@/components/ChatView';
+import { RepoView } from '@/components/RepoView';
+import { SettingsView } from '@/components/SettingsView';
+import { StageRefineDrawer } from '@/components/StageRefineDrawer';
+import { IssueRefineDrawer } from '@/components/IssueRefineDrawer';
+import { StageEditModal } from '@/components/StageEditModal';
+import { NewProjectModal } from '@/components/NewProjectModal';
+import { SectionHelpButton } from '@/components/SectionHelpButton';
+import { SiteGuideModal } from '@/components/SiteGuideModal';
+import { PWAInstallButton } from '@/components/PWAInstallButton';
+
+const NAV_ITEMS: Array<{
+  id: ActiveTab;
+  label: string;
+  icon: typeof ListChecks;
+}> = [
+  { id: 'roadmap', label: 'نقشه راه', icon: ListChecks },
+  { id: 'review', label: 'نقد و ایرادات', icon: ScanSearch },
+  { id: 'design', label: 'طراحی و استایل', icon: Palette },
+  { id: 'ideas', label: 'ایده‌ها', icon: Lightbulb },
+  { id: 'chat', label: 'گفتگو با AI', icon: MessageSquare },
+  { id: 'repo', label: 'ریپازیتوری', icon: FolderGit2 },
+  { id: 'settings', label: 'تنظیمات', icon: Settings },
+];
+
+export function MasirSazApp() {
+  const [hydrated, setHydrated] = useState(false);
+  const [projects, setProjects] = useState<ProjectData[]>(() => [createDefaultProject()]);
+  const [activeProjectId, setActiveProjectId] = useState<string>('proj_default');
+  const [activeTab, setActiveTab] = useState<ActiveTab>('roadmap');
+  const [aiSettings, setAISettings] = useState<AISettings>(() => ({ ...DEFAULT_AI_SETTINGS }));
+  const [theme, setTheme] = useState<'dark' | 'light'>('dark');
+
+  useEffect(() => {
+    const loaded = loadProjects();
+    setProjects(loaded);
+    setActiveProjectId(loadActiveProjectId(loaded));
+    setAISettings(loadAISettings());
+    setTheme(loadTheme());
+    setHydrated(true);
+  }, []);
+  const [hasServerGeminiKey, setHasServerGeminiKey] = useState(true);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [newProjectOpen, setNewProjectOpen] = useState(false);
+  const [siteGuideOpen, setSiteGuideOpen] = useState(false);
+  const [quickPulling, setQuickPulling] = useState(false);
+  const [syncingProjectIds, setSyncingProjectIds] = useState<Record<string, boolean>>({});
+  const [reviewLoadingIds, setReviewLoadingIds] = useState<Record<string, boolean>>({});
+  const [reviewErrorsById, setReviewErrorsById] = useState<Record<string, string>>({});
+  const [auditLoadingIds, setAuditLoadingIds] = useState<Record<string, boolean>>({});
+  const [auditErrorsById, setAuditErrorsById] = useState<Record<string, string>>({});
+  const [showSyncReport, setShowSyncReport] = useState(false);
+  const [toast, setToast] = useState<{ text: string; tone: 'ok' | 'err' } | null>(null);
+  const [repoSyncStatuses, setRepoSyncStatuses] = useState<
+    Record<
+      string,
+      {
+        state: 'idle' | 'checking' | 'synced' | 'needs_pull' | 'error';
+        status?: RemoteUpdateStatus;
+        error?: string;
+      }
+    >
+  >({});
+  const [checkingAllRepos, setCheckingAllRepos] = useState(false);
+  const [pullingProjectId, setPullingProjectId] = useState<string | null>(null);
+  const projectsRef = useRef(projects);
+  const aiSettingsRef = useRef(aiSettings);
+  useEffect(() => {
+    projectsRef.current = projects;
+  }, [projects]);
+  useEffect(() => {
+    aiSettingsRef.current = aiSettings;
+  }, [aiSettings]);
+  const autoReviewAttemptSetRef = useRef<Set<string>>(new Set());
+  const reviewInFlightSetRef = useRef<Set<string>>(new Set());
+
+  // Per-stage AI refine drawer state
+  const [refineTarget, setRefineTarget] = useState<{
+    phaseId: string;
+    stageId: string;
+  } | null>(null);
+
+  // Per-issue AI refine drawer state
+  const [refineIssueId, setRefineIssueId] = useState<string | null>(null);
+
+  // Manual stage add/edit modal state
+  const [editTarget, setEditTarget] = useState<{
+    phase: RoadmapPhase;
+    stage: StageItem | null;
+  } | null>(null);
+
+  // Cross-tab navigation between Ideas and Roadmap
+  const [focusIdeaId, setFocusIdeaId] = useState<string | null>(null);
+  const [roadmapIdeaFilter, setRoadmapIdeaFilter] = useState<number | null>(null);
+  const [linkingIdeas, setLinkingIdeas] = useState(false);
+
+  const handleClearFocusIdea = useCallback(() => setFocusIdeaId(null), []);
+  const handleClearRoadmapIdeaFilter = useCallback(() => setRoadmapIdeaFilter(null), []);
+
+  const showToast = (text: string, tone: 'ok' | 'err' = 'ok') => {
+    setToast({ text, tone });
+    window.setTimeout(() => setToast(null), 2600);
+  };
+
+  useEffect(() => {
+    if (!hydrated) return;
+    saveProjects(projects);
+  }, [projects, hydrated]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    saveActiveProjectId(activeProjectId);
+  }, [activeProjectId, hydrated]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    saveAISettings(aiSettings);
+  }, [aiSettings, hydrated]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    saveTheme(theme);
+    const root = document.documentElement;
+    if (theme === 'dark') {
+      root.classList.add('dark');
+    } else {
+      root.classList.remove('dark');
+    }
+  }, [theme, hydrated]);
+
+  const checkProjectsGitHubStatus = useCallback(async (list?: ProjectData[]) => {
+    const targets = (list || projectsRef.current).filter((p) => Boolean(p.repoId));
+    if (targets.length === 0) return;
+    setCheckingAllRepos(true);
+    setRepoSyncStatuses((prev) => {
+      const next = { ...prev };
+      for (const p of targets) {
+        if (p.repoId) {
+          next[p.repoId] = { ...next[p.repoId], state: 'checking' };
+        }
+      }
+      return next;
+    });
+
+    await Promise.all(
+      targets.map(async (p) => {
+        const rid = p.repoId!;
+        try {
+          const st = await checkRepoUpdatesApi(rid, aiSettingsRef.current);
+          setRepoSyncStatuses((prev) => ({
+            ...prev,
+            [rid]: {
+              state: st.hasUpdates ? 'needs_pull' : 'synced',
+              status: st,
+            },
+          }));
+        } catch (err) {
+          setRepoSyncStatuses((prev) => ({
+            ...prev,
+            [rid]: {
+              state: 'error',
+              error: err instanceof Error ? err.message : 'خطا در بررسی گیت‌هاب',
+            },
+          }));
+        }
+      })
+    );
+    setCheckingAllRepos(false);
+  }, []);
+
+  // Initial server health & already-cloned repos sync
+  useEffect(() => {
+    fetchHealth()
+      .then((h) => setHasServerGeminiKey(h.hasServerGeminiKey))
+      .catch(() => {});
+
+    fetchClonedRepos()
+      .then(({ repos }) => {
+        if (!repos.length) return;
+        const prev = projectsRef.current;
+        const matchedRepoIds = new Set<string>();
+        const updated = prev.map((p) => {
+          const match = repos.find(
+            (r) =>
+              (p.repoId && r.id === p.repoId) ||
+              (p.repoUrl && r.url.toLowerCase() === p.repoUrl.toLowerCase())
+          );
+          if (!match) return p;
+          matchedRepoIds.add(match.id);
+          return { ...p, repoId: match.id, repoUrl: match.url, repoMeta: match };
+        });
+
+        const unmatchedRepos = repos.filter((r) => !matchedRepoIds.has(r.id));
+        let syncedList: ProjectData[] = updated;
+
+        if (unmatchedRepos.length > 0) {
+          const now = new Date().toISOString();
+          const autoProjects: ProjectData[] = unmatchedRepos.map((r) => ({
+            id: `proj_repo_${r.id}`,
+            name: r.repo,
+            repoUrl: r.url,
+            repoId: r.id,
+            repoMeta: r,
+            ideas: '',
+            ideaItems: [],
+            roadmap: { summary: '', visionNotes: '', phases: [], updatedAt: now },
+            review: {
+              critique: null,
+              issues: [],
+              audit: null,
+              monetization: null,
+              chatHistory: [],
+              monetizationChatHistory: [],
+            },
+            designReviews: {},
+            lastSyncReport: null,
+            chatHistory: [],
+            createdAt: r.lastSyncedAt || now,
+            updatedAt: r.lastSyncedAt || now,
+          }));
+
+          // Drop the untouched placeholder default project if real cloned repos exist
+          const filtered = updated.filter((p) => {
+            if (p.id !== 'proj_default') return true;
+            const isEmpty =
+              !p.repoId &&
+              !p.repoUrl &&
+              !p.ideas.trim() &&
+              (p.ideaItems?.length || 0) === 0 &&
+              p.roadmap.phases.length === 0 &&
+              !p.review?.critique;
+            return !isEmpty;
+          });
+
+          syncedList = [...filtered, ...autoProjects];
+        }
+
+        projectsRef.current = syncedList;
+        setProjects(syncedList);
+        setActiveProjectId((curr) => {
+          if (syncedList.length > 0 && !syncedList.some((p) => p.id === curr)) {
+            return syncedList[0].id;
+          }
+          return curr;
+        });
+
+        window.setTimeout(() => {
+          void checkProjectsGitHubStatus(syncedList);
+        }, 400);
+      })
+      .catch(() => {});
+  }, [checkProjectsGitHubStatus]);
+
+  // Periodically check connected GitHub repos for new commits (read-only ls-remote)
+  useEffect(() => {
+    if (!hydrated) return;
+    const id = window.setInterval(() => {
+      if (document.hidden) return;
+      void checkProjectsGitHubStatus();
+    }, 120_000);
+    return () => window.clearInterval(id);
+  }, [hydrated, checkProjectsGitHubStatus]);
+
+  const activeProject = useMemo(
+    () => projects.find((p) => p.id === activeProjectId) || projects[0],
+    [projects, activeProjectId]
+  );
+
+  const syncingAfterPull = Boolean(syncingProjectIds[activeProject.id]);
+  const reviewLoading = Boolean(reviewLoadingIds[activeProject.id]);
+  const reviewError = reviewErrorsById[activeProject.id] || '';
+  const auditLoading = Boolean(auditLoadingIds[activeProject.id]);
+  const auditError = auditErrorsById[activeProject.id] || '';
+
+  const stats = useMemo(
+    () => getRoadmapStats(activeProject.roadmap),
+    [activeProject.roadmap]
+  );
+
+  const updateProjectById = useCallback(
+    (targetId: string, updater: (prev: ProjectData) => ProjectData) => {
+      setProjects((prev) =>
+        prev.map((p) =>
+          p.id === targetId
+            ? { ...updater(p), updatedAt: new Date().toISOString() }
+            : p
+        )
+      );
+    },
+    []
+  );
+
+  const updateActiveProject = (updater: (prev: ProjectData) => ProjectData) => {
+    updateProjectById(activeProject.id, updater);
+  };
+
+  const handleSelectProject = useCallback(
+    (project: ProjectData) => {
+      setActiveProjectId(project.id);
+      setMobileMenuOpen(false);
+      // Clear transient UI overlays/filters belonging to the previous repository
+      setRefineTarget(null);
+      setRefineIssueId(null);
+      setEditTarget(null);
+      setFocusIdeaId(null);
+      setRoadmapIdeaFilter(null);
+      setShowSyncReport(false);
+      if (project.repoMeta) {
+        showToast(`پروژه فعال: ${project.repoMeta.owner}/${project.repoMeta.repo}`);
+      } else {
+        showToast(`پروژه فعال: ${project.name}`);
+      }
+    },
+    []
+  );
+
+  const handleToggleStageDone = (phaseId: string, stageId: string) => {
+    updateActiveProject((p) => ({
+      ...p,
+      roadmap: {
+        ...p.roadmap,
+        updatedAt: new Date().toISOString(),
+        phases: p.roadmap.phases.map((ph) =>
+          ph.id !== phaseId
+            ? ph
+            : {
+                ...ph,
+                stages: ph.stages.map((st) =>
+                  st.id === stageId ? { ...st, done: !st.done } : st
+                ),
+              }
+        ),
+      },
+    }));
+  };
+
+  const handleSaveStageHistory = (stageId: string, nextHistory: ChatMessage[]) => {
+    updateActiveProject((p) => ({
+      ...p,
+      roadmap: {
+        ...p.roadmap,
+        phases: p.roadmap.phases.map((ph) => ({
+          ...ph,
+          stages: ph.stages.map((st) =>
+            st.id === stageId ? { ...st, chatHistory: nextHistory } : st
+          ),
+        })),
+      },
+    }));
+  };
+
+  const handleApplyStageUpdate = (
+    stageId: string,
+    patch: Partial<
+      Pick<
+        StageItem,
+        | 'title'
+        | 'description'
+        | 'priority'
+        | 'acceptanceCriteria'
+        | 'targetFiles'
+        | 'prompt'
+        | 'commitMessage'
+        | 'relatedIdeaIds'
+        | 'relatedIdeaNumbers'
+      >
+    >,
+    nextHistory: ChatMessage[]
+  ) => {
+    updateActiveProject((p) => ({
+      ...p,
+      roadmap: {
+        ...p.roadmap,
+        updatedAt: new Date().toISOString(),
+        phases: p.roadmap.phases.map((ph) => ({
+          ...ph,
+          stages: ph.stages.map((st) =>
+            st.id === stageId ? { ...st, ...patch, chatHistory: nextHistory } : st
+          ),
+        })),
+      },
+    }));
+    showToast('تغییرات هوش مصنوعی روی مرحله اعمال شد.');
+  };
+
+  const handleReviewCompleted = (
+    targetProjectId: string,
+    repoId: string,
+    critique: ProjectCritique,
+    issues: IssueItem[],
+    commitHash?: string
+  ) => {
+    const normalizedCritique: ProjectCritique = {
+      ...critique,
+      commitHash: commitHash || critique.commitHash,
+    };
+    setProjects((prev) =>
+      prev.map((p) => {
+        if (p.id !== targetProjectId) return p;
+        // Ignore stale response if user switched repository while review was running
+        if (p.repoId && p.repoId !== repoId) return p;
+        return {
+          ...p,
+          review: {
+            ...(p.review || { critique: null, issues: [] }),
+            critique: normalizedCritique,
+            issues,
+            audit: p.review?.audit || null,
+            lastCheckedCommit: commitHash || p.review?.lastCheckedCommit,
+            lastReviewedCommit: commitHash || p.review?.lastReviewedCommit,
+            lastReviewedRepoId: repoId,
+          },
+          updatedAt: new Date().toISOString(),
+        };
+      })
+    );
+    showToast('نقد و بررسی پروژه با آخرین کلون همگام شد.');
+  };
+
+  const runProjectReview = async (
+    targetProject: ProjectData,
+    opts: { silent?: boolean } = {}
+  ) => {
+    const repoId = targetProject.repoId;
+    if (!repoId) return;
+    const inFlightKey = `${targetProject.id}:${repoId}`;
+    if (reviewInFlightSetRef.current.has(inFlightKey)) return;
+
+    const latestCommit = targetProject.repoMeta?.commits?.[0]?.hash || '';
+    autoReviewAttemptSetRef.current.add(`${targetProject.id}:${repoId}:${latestCommit}`);
+    reviewInFlightSetRef.current.add(inFlightKey);
+    setReviewLoadingIds((prev) => ({ ...prev, [targetProject.id]: true }));
+    setReviewErrorsById((prev) => ({ ...prev, [targetProject.id]: '' }));
+
+    try {
+      const sameRepo =
+        !targetProject.review?.lastReviewedRepoId ||
+        targetProject.review.lastReviewedRepoId === repoId;
+      const existingIssues = sameRepo ? targetProject.review?.issues || [] : [];
+
+      const res = await reviewProjectApi({
+        settings: aiSettingsRef.current,
+        projectName: targetProject.name,
+        ideas: targetProject.ideas,
+        ideaItems: targetProject.ideaItems || [],
+        roadmap: targetProject.roadmap,
+        monetization: targetProject.review?.monetization || null,
+        designReviews: targetProject.designReviews || {},
+        lastSyncReport: targetProject.lastSyncReport || null,
+        repoId,
+        existingIssues,
+      });
+
+      const existingResolvedMap = new Map(
+        existingIssues
+          .filter((i) => i.status === 'resolved')
+          .map((i) => [i.title.trim().toLowerCase(), i])
+      );
+
+      const normalized: IssueItem[] = (res.issues || []).map((raw) => {
+        const key = String(raw.title || '').trim().toLowerCase();
+        const prevResolved = existingResolvedMap.get(key);
+        const sev: PriorityLevel =
+          raw.severity === 'critical' ||
+          raw.severity === 'high' ||
+          raw.severity === 'medium' ||
+          raw.severity === 'low'
+            ? raw.severity
+            : 'medium';
+        return {
+          id: raw.id || makeId('issue'),
+          title: String(raw.title || 'ایراد بدون عنوان'),
+          severity: sev,
+          category: String(raw.category || 'عمومی'),
+          whyProblem: String(raw.whyProblem || ''),
+          solution: String(raw.solution || ''),
+          targetFiles: Array.isArray(raw.targetFiles) ? raw.targetFiles : [],
+          prompt: String(raw.prompt || ''),
+          commitMessage: String(raw.commitMessage || 'fix: resolve reported issue'),
+          status: prevResolved ? 'resolved' : raw.status === 'resolved' ? 'resolved' : 'open',
+          resolvedNote: prevResolved?.resolvedNote,
+          resolvedCommit: prevResolved?.resolvedCommit,
+        };
+      });
+
+      const resolvedCommitHash = res.headCommitHash || latestCommit || undefined;
+      autoReviewAttemptSetRef.current.add(
+        `${targetProject.id}:${repoId}:${resolvedCommitHash || latestCommit}`
+      );
+      handleReviewCompleted(
+        targetProject.id,
+        repoId,
+        res.critique,
+        normalized,
+        resolvedCommitHash
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'خطا در نقد و بررسی پروژه.';
+      setReviewErrorsById((prev) => ({ ...prev, [targetProject.id]: msg }));
+      if (!opts.silent) {
+        showToast(msg, 'err');
+      }
+    } finally {
+      reviewInFlightSetRef.current.delete(inFlightKey);
+      setReviewLoadingIds((prev) => ({ ...prev, [targetProject.id]: false }));
+    }
+  };
+
+  const handleRunFinalAudit = async () => {
+    const repoId = activeProject.repoId;
+    const targetProjectId = activeProject.id;
+    if (!repoId || auditLoadingIds[targetProjectId]) return;
+    setAuditLoadingIds((prev) => ({ ...prev, [targetProjectId]: true }));
+    setAuditErrorsById((prev) => ({ ...prev, [targetProjectId]: '' }));
+    try {
+      const { audit } = await runFinalAuditApi({
+        settings: aiSettingsRef.current,
+        projectName: activeProject.name,
+        ideas: activeProject.ideas,
+        ideaItems: activeProject.ideaItems || [],
+        roadmap: activeProject.roadmap,
+        issues: activeProject.review?.issues || [],
+        repoId,
+      });
+      setProjects((prev) =>
+        prev.map((p) => {
+          if (p.id !== targetProjectId) return p;
+          if (p.repoId && p.repoId !== repoId) return p;
+          const current = p.review || { critique: null, issues: [] };
+          return {
+            ...p,
+            review: { ...current, audit },
+            updatedAt: new Date().toISOString(),
+          };
+        })
+      );
+      showToast('ممیزی نهایی پروژه و امتیازدهی ستاره‌ای آماده شد.');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'خطا در بررسی نهایی پروژه.';
+      setAuditErrorsById((prev) => ({ ...prev, [targetProjectId]: msg }));
+      showToast(msg, 'err');
+    } finally {
+      setAuditLoadingIds((prev) => ({ ...prev, [targetProjectId]: false }));
+    }
+  };
+
+  const handleAddSuggestedIdea = (idea: AuditSuggestedIdea) => {
+    updateActiveProject((p) => {
+      const existing = p.ideaItems || [];
+      if (existing.some((i) => i.title.trim().toLowerCase() === idea.title.trim().toLowerCase())) {
+        return p;
+      }
+      const nextItem: IdeaItem = {
+        id: makeId('idea'),
+        number: getNextIdeaNumber(existing),
+        title: idea.title,
+        description: idea.description,
+        priority: idea.priority,
+        status: 'idea',
+        createdAt: new Date().toISOString(),
+      };
+      return { ...p, ideaItems: [nextItem, ...existing] };
+    });
+    showToast(`ایده «${idea.title}» به لیست ایده‌ها اضافه شد.`);
+  };
+
+  const handleAutoLinkIdeasToRoadmap = async () => {
+    if (linkingIdeas) return;
+    const ideaItems = normalizeIdeaNumbers(activeProject.ideaItems || []);
+    if (ideaItems.length === 0) {
+      showToast('ابتدا حداقل یک ایده ثبت کنید.', 'err');
+      return;
+    }
+    const hasStages = (activeProject.roadmap.phases || []).some((ph) => ph.stages.length > 0);
+    if (!hasStages) {
+      showToast('هنوز مرحله‌ای در نقشه راه وجود ندارد.', 'err');
+      return;
+    }
+    setLinkingIdeas(true);
+    try {
+      const targetProjectId = activeProject.id;
+      const res = await linkIdeasToRoadmapApi({
+        settings: aiSettings,
+        projectName: activeProject.name,
+        ideaItems,
+        roadmap: activeProject.roadmap,
+      });
+
+      const linkedIdeaIds = new Set<string>();
+      const linkedIdeaNums = new Set<number>();
+      Object.values(res.links || {}).forEach((entry) => {
+        entry.relatedIdeaIds.forEach((id) => linkedIdeaIds.add(id));
+        entry.relatedIdeaNumbers.forEach((num) => linkedIdeaNums.add(num));
+      });
+
+      setProjects((prev) =>
+        prev.map((p) => {
+          if (p.id !== targetProjectId) return p;
+          const nextPhases = (p.roadmap.phases || []).map((ph) => ({
+            ...ph,
+            stages: (ph.stages || []).map((st) => {
+              const link = res.links?.[st.id];
+              if (!link) return st;
+              return {
+                ...st,
+                relatedIdeaIds: link.relatedIdeaIds,
+                relatedIdeaNumbers: link.relatedIdeaNumbers,
+              };
+            }),
+          }));
+          const nextIdeas = normalizeIdeaNumbers(p.ideaItems || []).map((item) => {
+            if (item.status === 'done') return item;
+            const isLinked =
+              linkedIdeaIds.has(item.id) ||
+              (typeof item.number === 'number' && linkedIdeaNums.has(item.number));
+            return isLinked ? { ...item, status: 'planned' as const } : item;
+          });
+          return {
+            ...p,
+            roadmap: {
+              ...p.roadmap,
+              phases: nextPhases,
+              updatedAt: new Date().toISOString(),
+            },
+            ideaItems: nextIdeas,
+            updatedAt: new Date().toISOString(),
+          };
+        })
+      );
+
+      if (res.missingIdeaNumbers.length > 0) {
+        showToast(
+          `${res.linkedStageCount} مرحله متصل شد. ایده${res.missingIdeaNumbers.length > 1 ? 'های' : ''} ${res.missingIdeaNumbers.map((n) => `#${n}`).join('، ')} هنوز مرحله‌ای ندارند.`
+        );
+      } else {
+        showToast(`همه ایده‌ها به ${res.linkedStageCount} مرحله نقشه راه متصل شدند.`);
+      }
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : 'خطا در اتصال خودکار مراحل به ایده‌ها.',
+        'err'
+      );
+    } finally {
+      setLinkingIdeas(false);
+    }
+  };
+
+  const handleToggleIssueResolved = (issueId: string) => {
+    updateActiveProject((p) => {
+      const current = p.review || { critique: null, issues: [] };
+      return {
+        ...p,
+        review: {
+          ...current,
+          issues: current.issues.map((item) =>
+            item.id === issueId
+              ? { ...item, status: item.status === 'resolved' ? 'open' : 'resolved' }
+              : item
+          ),
+        },
+      };
+    });
+  };
+
+  const handleDeleteIssue = (issueId: string) => {
+    updateActiveProject((p) => {
+      const current = p.review || { critique: null, issues: [] };
+      return {
+        ...p,
+        review: {
+          ...current,
+          issues: current.issues.filter((i) => i.id !== issueId),
+        },
+      };
+    });
+    showToast('ایراد حذف شد.');
+  };
+
+  const handleSaveIssueHistory = (issueId: string, nextHistory: ChatMessage[]) => {
+    updateActiveProject((p) => {
+      const current = p.review || { critique: null, issues: [] };
+      return {
+        ...p,
+        review: {
+          ...current,
+          issues: current.issues.map((i) =>
+            i.id === issueId ? { ...i, chatHistory: nextHistory } : i
+          ),
+        },
+      };
+    });
+  };
+
+  const handleApplyIssueUpdate = (
+    issueId: string,
+    patch: Partial<
+      Pick<
+        IssueItem,
+        | 'title'
+        | 'severity'
+        | 'category'
+        | 'whyProblem'
+        | 'solution'
+        | 'targetFiles'
+        | 'prompt'
+        | 'commitMessage'
+      >
+    >,
+    nextHistory: ChatMessage[]
+  ) => {
+    updateActiveProject((p) => {
+      const current = p.review || { critique: null, issues: [] };
+      return {
+        ...p,
+        review: {
+          ...current,
+          issues: current.issues.map((i) =>
+            i.id === issueId ? { ...i, ...patch, chatHistory: nextHistory } : i
+          ),
+        },
+      };
+    });
+    showToast('پیشنهاد هوش مصنوعی روی ایراد اعمال شد.');
+  };
+
+  const handleToggleMonetizationStepDone = (stepId: string) => {
+    updateActiveProject((p) => {
+      const currentReview = p.review || { critique: null, issues: [] };
+      const mon = currentReview.monetization;
+      if (!mon) return p;
+      return {
+        ...p,
+        review: {
+          ...currentReview,
+          monetization: {
+            ...mon,
+            actionPlan: (mon.actionPlan || []).map((st) =>
+              st.id === stepId ? { ...st, done: !st.done } : st
+            ),
+          },
+        },
+      };
+    });
+  };
+
+  const handleSyncAfterPull = async (targetOverride?: ProjectData) => {
+    const targetProject = targetOverride || activeProject;
+    if (!targetProject.repoId || syncingProjectIds[targetProject.id]) {
+      if (!targetProject.repoId) {
+        setActiveTab('repo');
+        showToast('ابتدا ریپازیتوری را کلون کن.', 'err');
+      }
+      return;
+    }
+
+    setSyncingProjectIds((prev) => ({ ...prev, [targetProject.id]: true }));
+    try {
+      const { report } = await syncAfterPullApi({
+        settings: aiSettingsRef.current,
+        projectName: targetProject.name,
+        repoId: targetProject.repoId,
+        roadmap: targetProject.roadmap,
+        ideaItems: targetProject.ideaItems || [],
+        issues: targetProject.review?.issues || [],
+        monetizationSteps: targetProject.review?.monetization?.actionPlan || [],
+      });
+
+      const doneStageMap = new Map(report.completedStageIds.map((x) => [x.id, x.note]));
+      const doneIdeaMap = new Map(report.completedIdeaIds.map((x) => [x.id, x.note]));
+      const resolvedIssueMap = new Map(report.resolvedIssueIds.map((x) => [x.id, x]));
+      const doneMonSteps = report.completedMonetizationStepIds || [];
+      const doneMonStepMap = new Map(doneMonSteps.map((x) => [x.id, x]));
+
+      setProjects((prev) =>
+        prev.map((p) => {
+          if (p.id !== targetProject.id) return p;
+
+          const nextPhases = p.roadmap.phases.map((ph) => ({
+            ...ph,
+            stages: ph.stages.map((st) => {
+              const note = doneStageMap.get(st.id);
+              if (!note) return st;
+              return { ...st, done: true, autoChecked: true, autoNote: note };
+            }),
+          }));
+
+          const nextIdeas: IdeaItem[] = (p.ideaItems || []).map((idea) => {
+            const note = doneIdeaMap.get(idea.id);
+            if (!note) return idea;
+            return { ...idea, status: 'done', autoChecked: true, autoNote: note };
+          });
+
+          const currentReview = p.review || { critique: null, issues: [] };
+          const updatedIssues: IssueItem[] = currentReview.issues.map((issue) => {
+            const found = resolvedIssueMap.get(issue.id);
+            if (!found) return issue;
+            return {
+              ...issue,
+              status: 'resolved',
+              resolvedNote: found.note,
+              resolvedCommit: found.commit || report.commitHash,
+            };
+          });
+
+          const updatedMonetization = currentReview.monetization
+            ? {
+                ...currentReview.monetization,
+                actionPlan: (currentReview.monetization.actionPlan || []).map((step) => {
+                  const found = doneMonStepMap.get(step.id);
+                  if (!found) return step;
+                  return {
+                    ...step,
+                    done: true,
+                    autoChecked: true,
+                    autoNote: found.note,
+                    resolvedCommit: found.commit || report.commitHash,
+                  };
+                }),
+              }
+            : currentReview.monetization;
+
+          const existingTitles = new Set(updatedIssues.map((i) => i.title.trim().toLowerCase()));
+          const appendedIssues: IssueItem[] = (report.newIssues || [])
+            .filter((ni) => ni.title && !existingTitles.has(ni.title.trim().toLowerCase()))
+            .map((ni) => {
+              const sev: PriorityLevel =
+                ni.severity === 'critical' ||
+                ni.severity === 'high' ||
+                ni.severity === 'medium' ||
+                ni.severity === 'low'
+                  ? ni.severity
+                  : 'medium';
+              return {
+                id: makeId('issue'),
+                title: ni.title,
+                severity: sev,
+                category: ni.category || 'باگ',
+                whyProblem: ni.whyProblem || '',
+                solution: ni.solution || '',
+                targetFiles: Array.isArray(ni.targetFiles) ? ni.targetFiles : [],
+                prompt: ni.prompt || '',
+                commitMessage: ni.commitMessage || 'fix: resolve newly detected issue',
+                status: 'open',
+              };
+            });
+
+          return {
+            ...p,
+            roadmap: {
+              ...p.roadmap,
+              phases: nextPhases,
+              updatedAt: new Date().toISOString(),
+            },
+            ideaItems: nextIdeas,
+            review: {
+              ...currentReview,
+              issues: [...appendedIssues, ...updatedIssues],
+              monetization: updatedMonetization,
+              lastCheckedCommit: report.commitHash || currentReview.lastCheckedCommit,
+              // Preserve lastReviewedCommit & lastReviewedRepoId so stale critiques still refresh
+            },
+            lastSyncReport: report as SyncReport,
+            updatedAt: new Date().toISOString(),
+          };
+        })
+      );
+
+      setShowSyncReport(true);
+      const totalUpdated =
+        report.completedStageIds.length +
+        report.completedIdeaIds.length +
+        report.resolvedIssueIds.length +
+        doneMonSteps.length;
+      showToast(
+        totalUpdated > 0
+          ? `${totalUpdated} مورد به‌صورت خودکار تأیید و تیک خورد.`
+          : 'بررسی خودکار انجام شد؛ گزارش آماده است.'
+      );
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'خطا در بررسی پیشرفت ریپازیتوری.', 'err');
+    } finally {
+      setSyncingProjectIds((prev) => ({ ...prev, [targetProject.id]: false }));
+    }
+  };
+
+  const handleSaveManualStage = (data: {
+    title: string;
+    description: string;
+    targetFiles: string[];
+    prompt: string;
+    commitMessage: string;
+    relatedIdeaIds: string[];
+    relatedIdeaNumbers: number[];
+  }) => {
+    if (!editTarget) return;
+    const { phase, stage } = editTarget;
+    updateActiveProject((p) => ({
+      ...p,
+      roadmap: {
+        ...p.roadmap,
+        updatedAt: new Date().toISOString(),
+        phases: p.roadmap.phases.map((ph) => {
+          if (ph.id !== phase.id) return ph;
+          if (stage) {
+            return {
+              ...ph,
+              stages: ph.stages.map((st) =>
+                st.id === stage.id ? { ...st, ...data } : st
+              ),
+            };
+          }
+          return {
+            ...ph,
+            stages: [
+              ...ph.stages,
+              {
+                id: makeId('stage'),
+                ...data,
+                done: false,
+              },
+            ],
+          };
+        }),
+      },
+    }));
+    showToast(stage ? 'مرحله ویرایش شد.' : 'مرحله جدید اضافه شد.');
+  };
+
+  const handleDeleteStage = (phaseId: string, stageId: string) => {
+    updateActiveProject((p) => ({
+      ...p,
+      roadmap: {
+        ...p.roadmap,
+        updatedAt: new Date().toISOString(),
+        phases: p.roadmap.phases.map((ph) =>
+          ph.id !== phaseId
+            ? ph
+            : { ...ph, stages: ph.stages.filter((st) => st.id !== stageId) }
+        ),
+      },
+    }));
+    showToast('مرحله حذف شد.');
+  };
+
+  const handleAddPhase = () => {
+    const nextIdx = activeProject.roadmap.phases.length + 1;
+    updateActiveProject((p) => ({
+      ...p,
+      roadmap: {
+        ...p.roadmap,
+        updatedAt: new Date().toISOString(),
+        phases: [
+          ...p.roadmap.phases,
+          {
+            id: makeId('phase'),
+            title: `فاز ${nextIdx}: مرحله جدید`,
+            description: 'توضیح کوتاه درباره هدف این فاز',
+            stages: [],
+          },
+        ],
+      },
+    }));
+    showToast('فاز جدید اضافه شد.');
+  };
+
+  const handleCreateProject = (name: string, repoUrl: string, ideas: string) => {
+    const now = new Date().toISOString();
+    const next: ProjectData = {
+      id: makeId('proj'),
+      name,
+      repoUrl,
+      ideas,
+      ideaItems: [],
+      roadmap: {
+        summary: '',
+        visionNotes: '',
+        phases: [],
+        updatedAt: now,
+      },
+      review: {
+        critique: null,
+        issues: [],
+      },
+      lastSyncReport: null,
+      chatHistory: [],
+      createdAt: now,
+      updatedAt: now,
+    };
+    setProjects((prev) => [next, ...prev]);
+    setActiveProjectId(next.id);
+    setActiveTab(repoUrl ? 'repo' : 'ideas');
+    showToast(`پروژه «${name}» ساخته شد.`);
+  };
+
+  const handleDeleteProject = (id: string) => {
+    if (projects.length <= 1) return;
+    const remaining = projects.filter((p) => p.id !== id);
+    setProjects(remaining);
+    if (activeProjectId === id) {
+      setActiveProjectId(remaining[0].id);
+    }
+    showToast('پروژه حذف شد.');
+  };
+
+  const handleRepoSynced = (repo: RepoSummary, url: string) => {
+    const nextCommit = repo.commits?.[0]?.hash || '';
+    const markSynced = () =>
+      setRepoSyncStatuses((prev) => ({
+        ...prev,
+        [repo.id]: {
+          state: 'synced',
+          status: {
+            repoId: repo.id,
+            url: repo.url,
+            branch: repo.branch,
+            localHash: nextCommit,
+            remoteHash: nextCommit || null,
+            hasUpdates: false,
+            checkedAt: new Date().toISOString(),
+          },
+        },
+      }));
+
+    // 1. If another project already owns this repository, switch to it instead of overwriting activeProject
+    const existingOwner = projectsRef.current.find(
+      (p) =>
+        p.id !== activeProject.id &&
+        ((p.repoId && p.repoId === repo.id) ||
+          (p.repoUrl && p.repoUrl.toLowerCase() === url.toLowerCase()))
+    );
+    if (existingOwner) {
+      const updatedExisting: ProjectData = {
+        ...existingOwner,
+        repoId: repo.id,
+        repoUrl: url,
+        repoMeta: repo,
+        updatedAt: new Date().toISOString(),
+      };
+      setProjects((prev) =>
+        prev.map((p) => (p.id === existingOwner.id ? updatedExisting : p))
+      );
+      setActiveProjectId(existingOwner.id);
+      markSynced();
+      showToast(`به پروژه «${existingOwner.name}» منتقل شدید.`);
+      return;
+    }
+
+    // 2. If activeProject already belongs to a DIFFERENT repo, create a dedicated new project for the new repo
+    if (activeProject.repoId && activeProject.repoId !== repo.id) {
+      const now = new Date().toISOString();
+      const newProject: ProjectData = {
+        id: makeId('proj'),
+        name: repo.repo,
+        repoUrl: url,
+        repoId: repo.id,
+        repoMeta: repo,
+        ideas: '',
+        ideaItems: [],
+        roadmap: { summary: '', visionNotes: '', phases: [], updatedAt: now },
+        review: { critique: null, issues: [], audit: null, monetization: null, chatHistory: [] },
+        designReviews: {},
+        lastSyncReport: null,
+        chatHistory: [],
+        createdAt: now,
+        updatedAt: now,
+      };
+      setProjects((prev) => [newProject, ...prev]);
+      setActiveProjectId(newProject.id);
+      markSynced();
+      showToast(`پروژه جداگانه «${repo.repo}» ساخته شد و همه بخش‌ها روی آن تنظیم شدند.`);
+      void runProjectReview(newProject, { silent: true });
+      return;
+    }
+
+    // 3. Otherwise update activeProject (first repo attached or same repo pulled)
+    const prevProject = activeProject;
+    const prevReviewedRepo = prevProject.review?.lastReviewedRepoId;
+    const prevReviewedCommit =
+      prevProject.review?.lastReviewedCommit ||
+      prevProject.review?.critique?.commitHash ||
+      '';
+    const needsFreshReview =
+      !prevProject.review?.critique ||
+      (prevReviewedRepo && prevReviewedRepo !== repo.id) ||
+      (nextCommit && prevReviewedCommit !== nextCommit);
+
+    const updatedSnapshot: ProjectData = {
+      ...prevProject,
+      name:
+        !prevProject.repoId && prevProject.name === 'پروژه جدید من'
+          ? repo.repo
+          : prevProject.name,
+      repoId: repo.id,
+      repoUrl: url,
+      repoMeta: repo,
+      review: prevProject.review,
+      updatedAt: new Date().toISOString(),
+    };
+
+    setProjects((prev) =>
+      prev.map((p) => (p.id === prevProject.id ? updatedSnapshot : p))
+    );
+    markSynced();
+
+    if (needsFreshReview) {
+      showToast('در حال همگام‌سازی نقد و بررسی با آخرین کلون...');
+      void runProjectReview(updatedSnapshot, { silent: true });
+    }
+  };
+
+  // Auto-sync review whenever the user opens Review tab or switches to a repo with an outdated/missing review
+  useEffect(() => {
+    if (activeTab !== 'review') return;
+    const repoId = activeProject.repoId;
+    if (!repoId) return;
+    const latestCommit = activeProject.repoMeta?.commits?.[0]?.hash || '';
+    const reviewedRepo = activeProject.review?.lastReviewedRepoId;
+    const reviewedCommit =
+      activeProject.review?.lastReviewedCommit ||
+      activeProject.review?.critique?.commitHash ||
+      '';
+
+    const isStale =
+      !activeProject.review?.critique ||
+      (reviewedRepo && reviewedRepo !== repoId) ||
+      (latestCommit && reviewedCommit !== latestCommit);
+
+    if (!isStale) return;
+    const attemptKey = `${activeProject.id}:${repoId}:${latestCommit}`;
+    if (autoReviewAttemptSetRef.current.has(attemptKey)) return;
+    if (reviewInFlightSetRef.current.has(`${activeProject.id}:${repoId}`)) return;
+
+    void runProjectReview(activeProject, { silent: true });
+  }, [
+    activeTab,
+    activeProject.id,
+    activeProject.repoId,
+    activeProject.repoMeta?.commits?.[0]?.hash,
+    activeProject.review?.lastReviewedRepoId,
+    activeProject.review?.lastReviewedCommit,
+  ]);
+
+  const handleQuickPull = async () => {
+    if (!activeProject.repoId || quickPulling) {
+      setActiveTab('repo');
+      return;
+    }
+    setQuickPulling(true);
+    try {
+      const res = await pullRepoApi(activeProject.repoId, aiSettings);
+      handleRepoSynced(res.repo, res.repo.url);
+      setRepoSyncStatuses((prev) => ({
+        ...prev,
+        [res.repo.id]: {
+          state: 'synced',
+          status: {
+            repoId: res.repo.id,
+            url: res.repo.url,
+            branch: res.repo.branch,
+            localHash: res.repo.commits?.[0]?.hash || '',
+            remoteHash: res.repo.commits?.[0]?.hash || null,
+            hasUpdates: false,
+            checkedAt: new Date().toISOString(),
+          },
+        },
+      }));
+      showToast('Pull انجام شد؛ در حال بررسی خودکار پیشرفت و نقد کد...');
+      await handleSyncAfterPull({
+        ...activeProject,
+        repoId: res.repo.id,
+        repoUrl: res.repo.url,
+        repoMeta: res.repo,
+      });
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'خطا در Pull ریپازیتوری.', 'err');
+    } finally {
+      setQuickPulling(false);
+    }
+  };
+
+  const handlePullProjectFromSidebar = async (project: ProjectData) => {
+    if (!project.repoId || pullingProjectId) return;
+    setActiveProjectId(project.id);
+    setPullingProjectId(project.id);
+    try {
+      const res = await pullRepoApi(project.repoId, aiSettings);
+      const updatedProject: ProjectData = {
+        ...project,
+        repoId: res.repo.id,
+        repoUrl: res.repo.url,
+        repoMeta: res.repo,
+        updatedAt: new Date().toISOString(),
+      };
+      setProjects((prev) =>
+        prev.map((p) => (p.id === project.id ? updatedProject : p))
+      );
+      setRepoSyncStatuses((prev) => ({
+        ...prev,
+        [res.repo.id]: {
+          state: 'synced',
+          status: {
+            repoId: res.repo.id,
+            url: res.repo.url,
+            branch: res.repo.branch,
+            localHash: res.repo.commits?.[0]?.hash || '',
+            remoteHash: res.repo.commits?.[0]?.hash || null,
+            hasUpdates: false,
+            checkedAt: new Date().toISOString(),
+          },
+        },
+      }));
+      showToast(`«${project.name}» با آخرین نسخه گیت‌هاب همگام شد؛ در حال بررسی تیک‌ها...`);
+      await handleSyncAfterPull(updatedProject);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'خطا در Pull ریپازیتوری.', 'err');
+    } finally {
+      setPullingProjectId(null);
+    }
+  };
+
+  const activeRefinePhase = refineTarget
+    ? activeProject.roadmap.phases.find((ph) => ph.id === refineTarget.phaseId) || null
+    : null;
+  const activeRefineStage = activeRefinePhase && refineTarget
+    ? activeRefinePhase.stages.find((st) => st.id === refineTarget.stageId) || null
+    : null;
+  const activeRefineIssue = refineIssueId
+    ? activeProject.review?.issues?.find((i) => i.id === refineIssueId) || null
+    : null;
+
+  const activeNavLabel = NAV_ITEMS.find((n) => n.id === activeTab)?.label || '';
+
+  const sidebarContent = (
+    <div className="flex flex-col h-full bg-white dark:bg-[#0D111A] border-l border-slate-200 dark:border-slate-800">
+      {/* Brand */}
+      <div className="h-12 sm:h-14 px-4 sm:px-5 flex items-center justify-between border-b border-slate-200 dark:border-slate-800 shrink-0">
+        <span dir="ltr" className="text-[15px] sm:text-base font-bold tracking-tight text-slate-900 dark:text-slate-50 whitespace-nowrap shrink-0">
+          MasirSaz
+        </span>
+        <button
+          type="button"
+          onClick={() => setMobileMenuOpen(false)}
+          aria-label="بستن منو"
+          className="lg:hidden p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+        >
+          <X className="w-4 h-4 sm:w-5 sm:h-5" />
+        </button>
+      </div>
+
+      {/* Project switcher */}
+      <div className="p-4 border-b border-slate-200 dark:border-slate-800 space-y-2.5 shrink-0">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              پروژه‌های من
+            </span>
+            {projects.some((p) => Boolean(p.repoId)) && (
+              <button
+                type="button"
+                onClick={() => void checkProjectsGitHubStatus()}
+                disabled={checkingAllRepos}
+                title="بررسی تغییرات جدید در گیت‌هاب برای همه پروژه‌ها"
+                aria-label="بررسی تغییرات جدید گیت‌هاب"
+                className="p-0.5 rounded text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 disabled:opacity-50 cursor-pointer"
+              >
+                <RefreshCw className={`w-3 h-3 ${checkingAllRepos ? 'animate-spin' : ''}`} />
+              </button>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setNewProjectOpen(true);
+              setMobileMenuOpen(false);
+            }}
+            className="inline-flex items-center gap-1 text-[11px] font-medium text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>جدید</span>
+          </button>
+        </div>
+        <div className="space-y-1.5 max-h-56 overflow-y-auto">
+          {projects.map((p) => {
+            const isActive = p.id === activeProject.id;
+            const syncInfo = p.repoId ? repoSyncStatuses[p.repoId] : undefined;
+            const isPullingThis = pullingProjectId === p.id;
+            const repoLabel = p.repoMeta ? `${p.repoMeta.owner}/${p.repoMeta.repo}` : '';
+            return (
+              <div
+                key={p.id}
+                className={`group flex items-center justify-between gap-1.5 rounded-lg px-2.5 py-2 text-xs transition-colors border ${
+                  isActive
+                    ? 'bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-200 border-indigo-200 dark:border-indigo-900/70 font-medium'
+                    : 'text-slate-700 dark:text-slate-300 border-transparent hover:bg-slate-100 dark:hover:bg-slate-800/70'
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => handleSelectProject(p)}
+                  className="flex-1 min-w-0 flex items-start gap-2 text-right cursor-pointer"
+                >
+                  <span className="mt-1 shrink-0">
+                    {p.repoId ? (
+                      syncInfo?.state === 'needs_pull' ? (
+                        <span
+                          title="تغییر جدید روی گیت‌هاب ثبت شده — نیاز به Pull"
+                          className="block w-2 h-2 rounded-full bg-amber-500 animate-pulse"
+                        />
+                      ) : syncInfo?.state === 'synced' ? (
+                        <CheckCircle2
+                          className="w-3.5 h-3.5 text-emerald-500"
+                          aria-label="گیت‌هاب و فایل کلون‌شده کاملاً یکی و به‌روز هستند"
+                        />
+                      ) : syncInfo?.state === 'checking' || isPullingThis ? (
+                        <Loader2 className="w-3 h-3 animate-spin text-indigo-500" />
+                      ) : (
+                        <GitBranch
+                          className="w-3.5 h-3.5 text-slate-400"
+                          aria-label={syncInfo?.error || 'متصل به گیت‌هاب'}
+                        />
+                      )
+                    ) : (
+                      <span
+                        title="به گیت‌هاب متصل نیست"
+                        className="block w-2 h-2 rounded-full bg-slate-300 dark:bg-slate-700"
+                      />
+                    )}
+                  </span>
+                  <span className="min-w-0 flex-1 space-y-0.5">
+                    <span className="block truncate">{p.name}</span>
+                    {repoLabel && (
+                      <span
+                        dir="ltr"
+                        className="block text-[10px] font-mono text-slate-400 dark:text-slate-500 truncate text-right"
+                      >
+                        {repoLabel}
+                      </span>
+                    )}
+                  </span>
+                </button>
+
+                <div className="flex items-center gap-1 shrink-0">
+                  {p.repoId && syncInfo?.state === 'synced' && (
+                    <span
+                      title={
+                        syncInfo.status?.localHash
+                          ? `گیت‌هاب و کلون محلی کاملاً همگام هستند (${syncInfo.status.localHash})`
+                          : 'گیت‌هاب و کلون محلی به‌روز هستند'
+                      }
+                      className="px-1.5 py-0.5 rounded bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 text-[9px] font-semibold whitespace-nowrap"
+                    >
+                      به‌روز
+                    </span>
+                  )}
+
+                  {p.repoId && syncInfo?.state === 'needs_pull' && (
+                    <button
+                      type="button"
+                      disabled={isPullingThis}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void handlePullProjectFromSidebar(p);
+                      }}
+                      title={
+                        syncInfo.status?.remoteHash
+                          ? `نسخه گیت‌هاب (${syncInfo.status.remoteHash}) جدیدتر از لوکال (${syncInfo.status.localHash}) است. کلیک برای Pull`
+                          : 'کلیک برای Pull آخرین تغییرات از گیت‌هاب'
+                      }
+                      className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/35 text-[10px] font-semibold hover:bg-amber-500/25 cursor-pointer whitespace-nowrap"
+                    >
+                      {isPullingThis ? '...' : 'Pull'}
+                    </button>
+                  )}
+
+                  {projects.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteProject(p.id)}
+                      aria-label={`حذف ${p.name}`}
+                      className="opacity-100 lg:opacity-0 lg:group-hover:opacity-100 p-1 text-slate-400 hover:text-red-500 transition-opacity cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Navigation */}
+      <nav className="flex-1 p-2.5 sm:p-3 space-y-1 overflow-y-auto">
+        {NAV_ITEMS.map((item) => {
+          const Icon = item.icon;
+          const active = activeTab === item.id;
+          return (
+            <div
+              key={item.id}
+              className={`w-full flex items-center gap-1 pr-1 pl-1.5 rounded-lg transition-colors min-h-[40px] sm:min-h-[42px] ${
+                active
+                  ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 font-medium'
+                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70'
+              }`}
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab(item.id);
+                  setMobileMenuOpen(false);
+                }}
+                className="flex-1 min-w-0 flex items-center gap-2.5 sm:gap-3 px-2.5 py-2 sm:py-2.5 text-[13px] sm:text-sm cursor-pointer whitespace-nowrap text-right"
+              >
+                <Icon className="w-4 h-4 shrink-0" />
+                <span className="truncate">{item.label}</span>
+              </button>
+              <SectionHelpButton sectionId={item.id} onDarkActive={active} />
+            </div>
+          );
+        })}
+      </nav>
+
+      {/* Bottom progress & theme */}
+      <div className="p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] border-t border-slate-200 dark:border-slate-800 space-y-2.5 shrink-0">
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between text-xs">
+            <span className="text-slate-500 dark:text-slate-400">پیشرفت نقشه راه</span>
+            <span className="font-mono font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+              {stats.percent}%
+            </span>
+          </div>
+          <div className="h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+            <div
+              className="h-full rounded-full bg-indigo-600 dark:bg-indigo-500 transition-all duration-300"
+              style={{ width: `${stats.percent}%` }}
+            />
+          </div>
+          <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+            {stats.done} از {stats.total} مرحله تکمیل شده
+          </div>
+        </div>
+
+        <PWAInstallButton variant="sidebar" />
+
+        <button
+          type="button"
+          onClick={() => {
+            setSiteGuideOpen(true);
+            setMobileMenuOpen(false);
+          }}
+          className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-indigo-200 dark:border-indigo-900/70 bg-indigo-50/70 dark:bg-indigo-950/30 text-xs font-medium text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100/70 dark:hover:bg-indigo-900/40 transition-colors cursor-pointer"
+        >
+          <BookOpen className="w-3.5 h-3.5" />
+          <span>راهنمای کامل سایت</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+          className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+        >
+          {theme === 'dark' ? (
+            <>
+              <Sun className="w-3.5 h-3.5" />
+              <span>حالت روشن</span>
+            </>
+          ) : (
+            <>
+              <Moon className="w-3.5 h-3.5" />
+              <span>حالت تاریک</span>
+            </>
+          )}
+        </button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-[100dvh] flex bg-slate-50 dark:bg-[#0B0F17] text-slate-900 dark:text-slate-100 overflow-x-clip">
+      {/* Desktop Sidebar */}
+      <aside className="hidden lg:block w-[260px] shrink-0 h-[100dvh] sticky top-0">
+        {sidebarContent}
+      </aside>
+
+      {/* Mobile Drawer */}
+      {mobileMenuOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden flex">
+          <div
+            className="fixed inset-0 bg-black/50 backdrop-blur-[2px]"
+            onClick={() => setMobileMenuOpen(false)}
+            aria-hidden="true"
+          />
+          <aside className="relative z-10 w-[268px] max-w-[84vw] h-[100dvh]">
+            {sidebarContent}
+          </aside>
+        </div>
+      )}
+
+      {/* Main Content */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        {/* Clean single-row Top Bar */}
+        <header className="sticky top-0 z-30 safe-top bg-white/90 dark:bg-[#0B0F17]/90 backdrop-blur border-b border-slate-200 dark:border-slate-800">
+          <div className="h-12 sm:h-14 px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-4">
+          <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="باز کردن منو"
+              className="lg:hidden p-1.5 -mr-1 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+            <div className="flex items-center gap-1.5 sm:gap-2 text-[13px] sm:text-sm min-w-0">
+              <span className="hidden sm:inline text-slate-400 whitespace-nowrap shrink-0">
+                پروژه‌ها
+              </span>
+              <span className="hidden sm:inline text-slate-300 dark:text-slate-700" aria-hidden="true">
+                /
+              </span>
+              <span className="font-semibold text-slate-900 dark:text-slate-100 truncate max-w-[160px] sm:max-w-none">
+                {activeProject.name}
+              </span>
+              <span className="hidden sm:inline text-slate-300 dark:text-slate-700" aria-hidden="true">
+                /
+              </span>
+              <span className="hidden sm:inline text-slate-500 dark:text-slate-400 whitespace-nowrap shrink-0">
+                {activeNavLabel}
+              </span>
+              <span className="hidden sm:inline-flex shrink-0">
+                <SectionHelpButton sectionId={activeTab} size="xs" />
+              </span>
+              {activeProject.repoMeta && (
+                <span
+                  dir="ltr"
+                  title="ریپازیتوری فعال که هوش مصنوعی و همه ابزارها روی آن تنظیم هستند"
+                  className={`hidden md:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border text-[11px] font-mono whitespace-nowrap shrink-0 ${
+                    activeProject.repoId && repoSyncStatuses[activeProject.repoId]?.state === 'needs_pull'
+                      ? 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                      : activeProject.repoId && repoSyncStatuses[activeProject.repoId]?.state === 'synced'
+                      ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                      : 'border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      activeProject.repoId && repoSyncStatuses[activeProject.repoId]?.state === 'needs_pull'
+                        ? 'bg-amber-500 animate-pulse'
+                        : activeProject.repoId && repoSyncStatuses[activeProject.repoId]?.state === 'synced'
+                        ? 'bg-emerald-500'
+                        : 'bg-slate-400'
+                    }`}
+                  />
+                  <span>
+                    {activeProject.repoMeta.owner}/{activeProject.repoMeta.repo}
+                  </span>
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <PWAInstallButton variant="header" />
+
+            <button
+              type="button"
+              onClick={() => setSiteGuideOpen(true)}
+              aria-label="راهنمای کامل سایت"
+              className="inline-flex items-center gap-1.5 px-2 sm:px-3 py-1.5 sm:py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-[11px] sm:text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <BookOpen className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+              <span className="hidden md:inline">راهنمای سایت</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleQuickPull}
+              disabled={quickPulling}
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-lg bg-slate-900 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white text-white dark:text-slate-900 text-[11px] sm:text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              {quickPulling ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : activeProject.repoId ? (
+                <RefreshCw className="w-3.5 h-3.5" />
+              ) : (
+                <FolderGit2 className="w-3.5 h-3.5" />
+              )}
+              <span className="hidden sm:inline">
+                {activeProject.repoId ? 'Pull از گیت‌هاب' : 'کلون ریپازیتوری'}
+              </span>
+              <span className="sm:hidden">
+                {activeProject.repoId ? 'Pull' : 'کلون'}
+              </span>
+            </button>
+          </div>
+          </div>
+        </header>
+
+        {/* Viewport */}
+        <main className="flex-1 w-full max-w-6xl mx-auto px-3 sm:px-6 lg:px-8 pt-3.5 sm:pt-7 pb-20 lg:pb-8 space-y-4 sm:space-y-6">
+          {/* Post-pull auto-sync report banner */}
+          {showSyncReport && activeProject.lastSyncReport && (
+            <section className="rounded-xl border border-indigo-500/40 bg-indigo-50/70 dark:bg-indigo-950/25 p-4 space-y-3">
+              <div className="flex items-start justify-between gap-3">
+                <div className="space-y-1">
+                  <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                    گزارش بررسی خودکار بعد از Pull
+                    {activeProject.lastSyncReport.commitHash && (
+                      <span dir="ltr" className="mr-2 font-mono text-xs text-indigo-600 dark:text-indigo-400">
+                        ({activeProject.lastSyncReport.commitHash})
+                      </span>
+                    )}
+                  </h2>
+                  <p className="text-xs text-slate-700 dark:text-slate-300 leading-6">
+                    {activeProject.lastSyncReport.summary}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowSyncReport(false)}
+                  aria-label="بستن گزارش"
+                  className="p-1.5 rounded-lg text-slate-500 hover:bg-white/60 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-700 dark:text-slate-300 tabular-nums">
+                <span>{activeProject.lastSyncReport.completedStageIds.length} مرحله تیک خورد</span>
+                <span aria-hidden="true">·</span>
+                <span>{activeProject.lastSyncReport.completedIdeaIds.length} ایده تیک خورد</span>
+                <span aria-hidden="true">·</span>
+                <span className="text-emerald-700 dark:text-emerald-400 font-medium">
+                  {activeProject.lastSyncReport.resolvedIssueIds.length} ایراد «حله» شد
+                </span>
+                {(activeProject.lastSyncReport.completedMonetizationStepIds?.length || 0) > 0 && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="text-emerald-700 dark:text-emerald-400 font-medium">
+                      {activeProject.lastSyncReport.completedMonetizationStepIds?.length} گام درآمدزایی تیک خورد
+                    </span>
+                  </>
+                )}
+                {activeProject.lastSyncReport.newIssues.length > 0 && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="text-amber-700 dark:text-amber-400 font-medium">
+                      {activeProject.lastSyncReport.newIssues.length} ایراد جدید پیدا شد
+                    </span>
+                  </>
+                )}
+              </div>
+              {activeProject.lastSyncReport.flaggedNotes.length > 0 && (
+                <ul className="space-y-1 pt-2 border-t border-indigo-200/70 dark:border-indigo-900 text-xs text-slate-700 dark:text-slate-300 leading-6">
+                  {activeProject.lastSyncReport.flaggedNotes.map((f, idx) => (
+                    <li key={idx}>
+                      <span className="font-medium text-amber-700 dark:text-amber-400">
+                        {f.target}:{' '}
+                      </span>
+                      {f.note}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
+
+          {activeTab === 'roadmap' && (
+            <RoadmapView
+              key={activeProject.id}
+              project={activeProject}
+              syncingAfterPull={syncingAfterPull}
+              onSyncAfterPull={() => void handleSyncAfterPull(activeProject)}
+              onToggleStageDone={handleToggleStageDone}
+              onOpenRefine={(phase, stage) =>
+                setRefineTarget({ phaseId: phase.id, stageId: stage.id })
+              }
+              onOpenEditStage={(phase, stage) => setEditTarget({ phase, stage })}
+              onDeleteStage={handleDeleteStage}
+              onAddPhase={handleAddPhase}
+              initialIdeaFilter={roadmapIdeaFilter}
+              onClearInitialIdeaFilter={handleClearRoadmapIdeaFilter}
+              onJumpToIdea={(ideaId) => {
+                setFocusIdeaId(ideaId);
+                setActiveTab('ideas');
+              }}
+              onGoToIdeas={() => setActiveTab('ideas')}
+              linkingIdeas={linkingIdeas}
+              onAutoLinkIdeas={() => void handleAutoLinkIdeasToRoadmap()}
+            />
+          )}
+
+          {activeTab === 'review' && (() => {
+            const boundId = activeProject.id;
+            return (
+              <ReviewView
+                key={boundId}
+                project={activeProject}
+                settings={aiSettings}
+                reviewLoading={reviewLoading}
+                reviewError={reviewError}
+                auditLoading={auditLoading}
+                auditError={auditError}
+                syncingAfterPull={syncingAfterPull}
+                onSyncAfterPull={() => void handleSyncAfterPull(activeProject)}
+                onRunReview={() => void runProjectReview(activeProject)}
+                onRunFinalAudit={() => void handleRunFinalAudit()}
+                onAddSuggestedIdea={handleAddSuggestedIdea}
+                onSaveMonetization={(monetization) =>
+                  updateProjectById(boundId, (p) => ({
+                    ...p,
+                    review: {
+                      ...(p.review || { critique: null, issues: [] }),
+                      monetization,
+                    },
+                  }))
+                }
+                onToggleMonetizationStepDone={(stepId) =>
+                  updateProjectById(boundId, (p) => {
+                    const currentReview = p.review || { critique: null, issues: [] };
+                    const mon = currentReview.monetization;
+                    if (!mon) return p;
+                    return {
+                      ...p,
+                      review: {
+                        ...currentReview,
+                        monetization: {
+                          ...mon,
+                          actionPlan: (mon.actionPlan || []).map((st) =>
+                            st.id === stepId ? { ...st, done: !st.done } : st
+                          ),
+                        },
+                      },
+                    };
+                  })
+                }
+                onUpdateMonetizationChat={(messages) =>
+                  updateProjectById(boundId, (p) => ({
+                    ...p,
+                    review: {
+                      ...(p.review || { critique: null, issues: [] }),
+                      monetizationChatHistory: messages,
+                    },
+                  }))
+                }
+                onUpdateReviewChat={(messages) =>
+                  updateProjectById(boundId, (p) => ({
+                    ...p,
+                    review: {
+                      ...(p.review || { critique: null, issues: [] }),
+                      chatHistory: messages,
+                    },
+                  }))
+                }
+                onAddReviewIssue={(issue) => {
+                  updateProjectById(boundId, (p) => {
+                    const currentReview = p.review || { critique: null, issues: [] };
+                    const newIssue = {
+                      ...issue,
+                      id: makeId('issue'),
+                      status: 'open' as const,
+                      chatHistory: [],
+                    };
+                    return {
+                      ...p,
+                      review: {
+                        ...currentReview,
+                        issues: [newIssue, ...(currentReview.issues || [])],
+                      },
+                    };
+                  });
+                  showToast('ایراد جدید به لیست اضافه شد.');
+                }}
+                onToggleIssueResolved={handleToggleIssueResolved}
+                onDeleteIssue={handleDeleteIssue}
+                onOpenIssueChat={(issue) => setRefineIssueId(issue.id)}
+                onGoToRepo={() => setActiveTab('repo')}
+              />
+            );
+          })()}
+
+          {activeTab === 'design' && (() => {
+            const boundId = activeProject.id;
+            return (
+              <DesignStudioView
+                key={boundId}
+                project={activeProject}
+                settings={aiSettings}
+                onSaveDesignReview={(filePath, review) =>
+                  updateProjectById(boundId, (p) => ({
+                    ...p,
+                    designReviews: {
+                      ...(p.designReviews || {}),
+                      [filePath]: review,
+                    },
+                  }))
+                }
+                onRemoveDesignDraft={(filePath) =>
+                  updateProjectById(boundId, (p) => {
+                    const prev = p.designReviews?.[filePath];
+                    if (!prev) return p;
+                    return {
+                      ...p,
+                      designReviews: {
+                        ...(p.designReviews || {}),
+                        [filePath]: { ...prev, updatedCode: undefined, diffStats: undefined },
+                      },
+                    };
+                  })
+                }
+                onGoToRepo={() => setActiveTab('repo')}
+              />
+            );
+          })()}
+
+          {activeTab === 'ideas' && (() => {
+            const boundId = activeProject.id;
+            return (
+              <IdeasView
+                key={boundId}
+                project={activeProject}
+                settings={aiSettings}
+                syncingAfterPull={syncingAfterPull}
+                onSyncAfterPull={() => void handleSyncAfterPull(activeProject)}
+                onIdeasChange={(ideas) =>
+                  updateProjectById(boundId, (p) => ({ ...p, ideas }))
+                }
+                onUpdateIdeaItems={(ideaItems) =>
+                  updateProjectById(boundId, (p) => ({ ...p, ideaItems }))
+                }
+                onRoadmapGenerated={(roadmap: ProjectRoadmap) =>
+                  updateProjectById(boundId, (p) => {
+                    const plannedIds = new Set<string>();
+                    const plannedNums = new Set<number>();
+                    for (const ph of roadmap.phases || []) {
+                      for (const st of ph.stages || []) {
+                        for (const id of st.relatedIdeaIds || []) plannedIds.add(id);
+                        for (const num of st.relatedIdeaNumbers || []) plannedNums.add(num);
+                      }
+                    }
+                    const nextIdeaItems = (p.ideaItems || []).map((item) => {
+                      if (item.status === 'done') return item;
+                      const isLinked =
+                        plannedIds.has(item.id) ||
+                        (typeof item.number === 'number' && plannedNums.has(item.number));
+                      return isLinked ? { ...item, status: 'planned' as const } : item;
+                    });
+                    return { ...p, roadmap, ideaItems: nextIdeaItems };
+                  })
+                }
+                onGoToRoadmap={() => setActiveTab('roadmap')}
+                focusIdeaId={focusIdeaId}
+                onClearFocusIdea={handleClearFocusIdea}
+                onJumpToRoadmapByIdea={(ideaNumber) => {
+                  setRoadmapIdeaFilter(ideaNumber);
+                  setActiveTab('roadmap');
+                }}
+                linkingIdeas={linkingIdeas}
+                onAutoLinkIdeas={() => void handleAutoLinkIdeasToRoadmap()}
+              />
+            );
+          })()}
+
+          {activeTab === 'chat' && (() => {
+            const boundId = activeProject.id;
+            return (
+              <ChatView
+                key={boundId}
+                project={activeProject}
+                settings={aiSettings}
+                onUpdateChatHistory={(chatHistory) =>
+                  updateProjectById(boundId, (p) => ({ ...p, chatHistory }))
+                }
+                onGoToIdeas={() => setActiveTab('ideas')}
+              />
+            );
+          })()}
+
+          {activeTab === 'repo' && (
+            <RepoView
+              key={activeProject.id}
+              project={activeProject}
+              settings={aiSettings}
+              syncingAfterPull={syncingAfterPull}
+              onSyncAfterPull={() => void handleSyncAfterPull(activeProject)}
+              onRepoSynced={handleRepoSynced}
+            />
+          )}
+
+          {activeTab === 'settings' && (
+            <SettingsView
+              settings={aiSettings}
+              onChangeSettings={setAISettings}
+              hasServerGeminiKey={hasServerGeminiKey}
+              theme={theme}
+              onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+              projects={projects}
+              onImportProjects={(imported) => {
+                const normalized = imported.map((p) => ({
+                  ...p,
+                  ideaItems: normalizeIdeaNumbers(p.ideaItems || []),
+                }));
+                setProjects(normalized);
+                setActiveProjectId(normalized[0].id);
+              }}
+            />
+          )}
+        </main>
+      </div>
+
+      {/* Per-stage AI refinement drawer */}
+      <StageRefineDrawer
+        open={Boolean(refineTarget)}
+        onClose={() => setRefineTarget(null)}
+        phaseTitle={activeRefinePhase?.title || ''}
+        stage={activeRefineStage}
+        repoId={activeProject.repoId}
+        ideas={activeProject.ideas}
+        ideaItems={activeProject.ideaItems || []}
+        settings={aiSettings}
+        onApplyStageUpdate={handleApplyStageUpdate}
+        onSaveStageHistory={handleSaveStageHistory}
+      />
+
+      {/* Per-issue AI refinement drawer */}
+      <IssueRefineDrawer
+        open={Boolean(refineIssueId)}
+        onClose={() => setRefineIssueId(null)}
+        issue={activeRefineIssue}
+        repoId={activeProject.repoId}
+        ideas={activeProject.ideas}
+        settings={aiSettings}
+        onApplyIssueUpdate={handleApplyIssueUpdate}
+        onSaveIssueHistory={handleSaveIssueHistory}
+      />
+
+      {/* Manual stage add/edit modal */}
+      <StageEditModal
+        open={Boolean(editTarget)}
+        onClose={() => setEditTarget(null)}
+        phaseTitle={editTarget?.phase.title || ''}
+        initialStage={editTarget?.stage || null}
+        ideaItems={activeProject.ideaItems || []}
+        onSave={handleSaveManualStage}
+      />
+
+      {/* New project modal */}
+      <NewProjectModal
+        open={newProjectOpen}
+        onClose={() => setNewProjectOpen(false)}
+        onCreate={handleCreateProject}
+      />
+
+      {/* Full site guide modal */}
+      <SiteGuideModal
+        open={siteGuideOpen}
+        onClose={() => setSiteGuideOpen(false)}
+        onNavigateTab={(tab) => setActiveTab(tab)}
+      />
+
+      {/* Mobile Bottom Navigation Bar */}
+      <nav
+        aria-label="ناوبری سریع موبایل"
+        className="lg:hidden fixed inset-x-0 bottom-0 z-30 safe-bottom bg-white/95 dark:bg-[#0B0F17]/95 backdrop-blur border-t border-slate-200 dark:border-slate-800"
+      >
+        <div className="grid grid-cols-5 h-14">
+          {(
+            [
+              { id: 'roadmap', label: 'نقشه', icon: ListChecks },
+              { id: 'review', label: 'نقد', icon: ScanSearch },
+              { id: 'chat', label: 'چت', icon: MessageSquare },
+              { id: 'repo', label: 'ریپو', icon: FolderGit2 },
+            ] as const
+          ).map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-colors cursor-pointer ${
+                  isActive
+                    ? 'text-indigo-600 dark:text-indigo-400'
+                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                }`}
+              >
+                <Icon className="w-[18px] h-[18px]" />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(true)}
+            className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-colors cursor-pointer ${
+              mobileMenuOpen ||
+              activeTab === 'design' ||
+              activeTab === 'ideas' ||
+              activeTab === 'settings'
+                ? 'text-indigo-600 dark:text-indigo-400'
+                : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+            }`}
+          >
+            <Menu className="w-[18px] h-[18px]" />
+            <span>بیشتر</span>
+          </button>
+        </div>
+      </nav>
+
+      {/* Crisp ephemeral toast */}
+      {toast && (
+        <div
+          className={`fixed bottom-[70px] lg:bottom-5 left-1/2 -translate-x-1/2 z-[60] px-3.5 py-2 rounded-lg text-[11.5px] sm:text-xs font-medium shadow-lg border transition-opacity max-w-[calc(100vw-2rem)] text-center ${
+            toast.tone === 'err'
+              ? 'bg-red-600 text-white border-red-500'
+              : 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 border-slate-800 dark:border-slate-200'
+          }`}
+        >
+          {toast.text}
+        </div>
+      )}
+    </div>
+  );
+}

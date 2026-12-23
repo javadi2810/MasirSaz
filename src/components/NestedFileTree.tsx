@@ -310,7 +310,7 @@ export function NestedFileTree({
             {node.changedCount > 0 && (
               <span
                 title={`${node.changedCount} فایل تغییریافته در آخرین کامیت`}
-                className="inline-flex items-center gap-1 rounded px-1 py-px text-[9px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 tabular-nums shrink-0"
+                className="inline-flex items-center gap-1 rounded px-1 py-px text-[9px] font-bold bg-amber-500/15 text-emerald-700 dark:text-[#00d294] tabular-nums shrink-0"
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
                 {node.changedCount}
@@ -342,7 +342,7 @@ export function NestedFileTree({
 
     const statusRowClass =
       status === 'modified'
-        ? 'bg-amber-50/90 dark:bg-amber-950/35 text-amber-900 dark:text-amber-200 border-l-2 border-l-amber-500 hover:bg-amber-100/80 dark:hover:bg-amber-950/55 font-medium'
+        ? 'bg-emerald-50/90 dark:bg-amber-950/35 text-amber-900 dark:text-amber-200 border-l-2 border-l-amber-500 hover:bg-emerald-100/80 dark:hover:bg-amber-950/55 font-medium'
         : status === 'added'
         ? 'bg-emerald-50/90 dark:bg-emerald-950/35 text-emerald-900 dark:text-emerald-200 border-l-2 border-l-emerald-500 hover:bg-emerald-100/80 dark:hover:bg-emerald-950/55 font-medium'
         : status === 'renamed'
@@ -351,7 +351,7 @@ export function NestedFileTree({
 
     const statusBadge =
       status === 'modified'
-        ? { label: 'M', title: 'ویرایش‌شده در آخرین کامیت', cls: isSelected ? 'bg-amber-400/25 text-amber-100' : 'bg-amber-500/20 text-amber-700 dark:text-amber-300' }
+        ? { label: 'M', title: 'ویرایش‌شده در آخرین کامیت', cls: isSelected ? 'bg-amber-400/25 text-amber-100' : 'bg-amber-500/20 text-emerald-700 dark:text-[#00d294]' }
         : status === 'added'
         ? { label: 'A', title: 'اضافه‌شده در آخرین کامیت', cls: isSelected ? 'bg-emerald-400/25 text-emerald-100' : 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300' }
         : status === 'renamed'
@@ -366,7 +366,7 @@ export function NestedFileTree({
         style={{ paddingLeft: `${depth * 14 + 22}px` }}
         title={statusBadge ? `${node.path} — ${statusBadge.title}` : node.path}
         className={`w-full flex items-center gap-1.5 pr-2 py-1.5 rounded-md text-left text-[11px] font-mono transition-colors cursor-pointer ${
-          isSelected ? 'bg-amber-500 text-[#121214] font-semibold shadow-xs' : statusRowClass
+          isSelected ? 'bg-emerald-600 dark:bg-[#00d294] text-white dark:text-[#09090b] font-semibold shadow-xs' : statusRowClass
         }`}
       >
         <FileIcon name={node.name} active={isSelected} />
@@ -410,7 +410,7 @@ export function NestedFileTree({
   return (
     <div className="flex flex-col min-h-0" dir="ltr">
       {showToolbar && allFolderPaths.length > 0 && (
-        <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 border-b border-slate-100 dark:border-[rgba(244,244,245,0.08)] text-[10px] font-mono text-slate-500 dark:text-slate-400 shrink-0">
+        <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 border-b border-slate-100 dark:border-white/[0.08] text-[10px] font-mono text-slate-500 dark:text-slate-400 shrink-0">
           <span className="tabular-nums">
             {allFolderPaths.length} folders · {files.length} files
           </span>

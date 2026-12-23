@@ -210,16 +210,16 @@ export function IdeaRefineDrawer({
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-[2px]">
       <div className="absolute inset-0" onClick={onClose} aria-hidden="true" />
-      <aside className="relative z-10 w-full max-w-2xl h-full bg-white dark:bg-[#18181b] border-r border-slate-200 dark:border-[rgba(244,244,245,0.08)] flex flex-col">
+      <aside className="relative z-10 w-full max-w-2xl h-full bg-white dark:bg-[#18181b] border-r border-slate-200 dark:border-white/[0.08] flex flex-col">
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-200 dark:border-[rgba(244,244,245,0.08)] shrink-0">
+        <div className="flex items-start justify-between gap-3 px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-200 dark:border-white/[0.08] shrink-0">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500 dark:text-slate-400">
               <span>گفتگو و پرامپت ایده</span>
               {typeof idea.number === 'number' && (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span dir="ltr" className="font-mono font-semibold text-amber-600 dark:text-amber-500">
+                  <span dir="ltr" className="font-mono font-semibold text-emerald-600 dark:text-[#00d294]">
                     #{idea.number}
                   </span>
                 </>
@@ -238,7 +238,7 @@ export function IdeaRefineDrawer({
               className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium cursor-pointer whitespace-nowrap shrink-0 transition-colors ${
                 isLinkedToRoadmap
                   ? 'border border-emerald-500/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/30'
-                  : 'bg-amber-500 hover:bg-amber-400 text-[#121214] font-semibold'
+                  : 'bg-emerald-600 dark:bg-[#00d294] hover:opacity-90 text-white dark:text-[#09090b] font-semibold'
               }`}
             >
               <ListPlus className="w-3.5 h-3.5" />
@@ -261,7 +261,7 @@ export function IdeaRefineDrawer({
         {/* Scrollable body */}
         <div className="flex-1 overflow-y-auto px-4 sm:px-5 py-4 sm:py-5 space-y-4 sm:space-y-5">
           {/* Prompt & metadata collapsible editor */}
-          <div className="rounded-xl border border-slate-200 dark:border-[rgba(244,244,245,0.08)] bg-slate-50/70 dark:bg-white/[0.03] overflow-hidden">
+          <div className="rounded-xl border border-slate-200 dark:border-white/[0.08] bg-slate-50/70 dark:bg-white/[0.03] overflow-hidden">
             <button
               type="button"
               onClick={() => setPromptOpen((v) => !v)}
@@ -275,7 +275,7 @@ export function IdeaRefineDrawer({
                     تنظیم‌شده
                   </span>
                 ) : (
-                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300">
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-emerald-700 dark:text-[#00d294]">
                     خالی
                   </span>
                 )}
@@ -288,7 +288,7 @@ export function IdeaRefineDrawer({
             </button>
 
             {promptOpen && (
-              <div className="px-3.5 pb-3.5 pt-1 space-y-2.5 border-t border-slate-200/70 dark:border-[rgba(244,244,245,0.08)]">
+              <div className="px-3.5 pb-3.5 pt-1 space-y-2.5 border-t border-slate-200/70 dark:border-white/[0.08]">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] text-slate-500 dark:text-slate-400">
                     می‌توانی پرامپت را دستی بنویسی یا پایین از AI بخواهی آماده کند.
@@ -301,7 +301,7 @@ export function IdeaRefineDrawer({
                   rows={4}
                   dir="auto"
                   placeholder="پرامپت دقیق اجرای این ایده (فایل‌ها، بک‌اند، فرانت‌اند، امنیت و تست)..."
-                  className="w-full rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.1)] bg-white dark:bg-[#121214] px-3 py-2 text-xs leading-6 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  className="w-full rounded-lg border border-slate-200 dark:border-white/[0.1] bg-white dark:bg-[#09090b] px-3 py-2 text-xs leading-6 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00d294]"
                 />
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <input
@@ -309,14 +309,14 @@ export function IdeaRefineDrawer({
                     onChange={(e) => setEditFiles(e.target.value)}
                     dir="ltr"
                     placeholder="Target files: src/app/..., src/components/..."
-                    className="rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.1)] bg-white dark:bg-[#121214] px-2.5 py-1.5 text-[11px] font-mono text-slate-800 dark:text-slate-200 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    className="rounded-lg border border-slate-200 dark:border-white/[0.1] bg-white dark:bg-[#09090b] px-2.5 py-1.5 text-[11px] font-mono text-slate-800 dark:text-slate-200 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00d294]"
                   />
                   <input
                     value={editCommit}
                     onChange={(e) => setEditCommit(e.target.value)}
                     dir="ltr"
                     placeholder="Commit: feat: add ..."
-                    className="rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.1)] bg-white dark:bg-[#121214] px-2.5 py-1.5 text-[11px] font-mono text-slate-800 dark:text-slate-200 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    className="rounded-lg border border-slate-200 dark:border-white/[0.1] bg-white dark:bg-[#09090b] px-2.5 py-1.5 text-[11px] font-mono text-slate-800 dark:text-slate-200 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00d294]"
                   />
                 </div>
                 <div className="flex items-center justify-between gap-2">
@@ -348,7 +348,7 @@ export function IdeaRefineDrawer({
                     key={s}
                     type="button"
                     onClick={() => void handleSend(s)}
-                    className="px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.1)] text-slate-700 dark:text-slate-300 hover:border-amber-500/60 hover:text-amber-600 dark:hover:text-amber-400 transition-colors cursor-pointer"
+                    className="px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-white/[0.1] text-slate-700 dark:text-slate-300 hover:border-[#00d294]/60 hover:text-emerald-600 dark:hover:text-[#00d294] transition-colors cursor-pointer"
                   >
                     {s}
                   </button>
@@ -365,8 +365,8 @@ export function IdeaRefineDrawer({
               <div
                 className={`max-w-[92%] rounded-xl px-4 py-3 ${
                   msg.role === 'user'
-                    ? 'bg-amber-500 text-[#121214] font-semibold'
-                    : 'bg-slate-50 dark:bg-[#121214] border border-slate-200 dark:border-[rgba(244,244,245,0.08)] text-slate-800 dark:text-slate-100'
+                    ? 'bg-emerald-600 dark:bg-[#00d294] text-white dark:text-[#09090b] font-semibold'
+                    : 'bg-slate-50 dark:bg-[#09090b] border border-slate-200 dark:border-white/[0.08] text-slate-800 dark:text-slate-100'
                 }`}
               >
                 {msg.role === 'user' ? (
@@ -380,7 +380,7 @@ export function IdeaRefineDrawer({
                 {msg.referencedFiles && msg.referencedFiles.length > 0 && (
                   <div
                     dir="ltr"
-                    className="mt-2 pt-2 border-t border-slate-200/70 dark:border-[rgba(244,244,245,0.08)] text-[11px] text-slate-500 dark:text-slate-400 font-mono"
+                    className="mt-2 pt-2 border-t border-slate-200/70 dark:border-white/[0.08] text-[11px] text-slate-500 dark:text-slate-400 font-mono"
                   >
                     Ref: {msg.referencedFiles.slice(0, 4).join(', ')}
                   </div>
@@ -429,7 +429,7 @@ export function IdeaRefineDrawer({
                 {pendingUpdate.commitMessage && (
                   <div>
                     <span className="text-slate-500 dark:text-slate-400">پیام کامیت: </span>
-                    <code dir="ltr" className="font-mono text-amber-700 dark:text-amber-400">
+                    <code dir="ltr" className="font-mono text-emerald-700 dark:text-[#00d294]">
                       {pendingUpdate.commitMessage}
                     </code>
                   </div>
@@ -460,7 +460,7 @@ export function IdeaRefineDrawer({
             e.preventDefault();
             void handleSend();
           }}
-          className="px-4 sm:px-5 py-3.5 sm:py-4 border-t border-slate-200 dark:border-[rgba(244,244,245,0.08)] shrink-0"
+          className="px-4 sm:px-5 py-3.5 sm:py-4 border-t border-slate-200 dark:border-white/[0.08] shrink-0"
         >
           <AttachmentPreviewStrip
             attachments={attachments}
@@ -485,12 +485,12 @@ export function IdeaRefineDrawer({
               }}
               rows={2}
               placeholder="درباره این ایده یا پرامپتش بنویس..."
-              className="flex-1 resize-none rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.1)] bg-slate-50 dark:bg-[#121214] px-3 sm:px-3.5 py-2 sm:py-2.5 text-[13px] sm:text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500"
+              className="flex-1 resize-none rounded-lg border border-slate-200 dark:border-white/[0.1] bg-slate-50 dark:bg-[#09090b] px-3 sm:px-3.5 py-2 sm:py-2.5 text-[13px] sm:text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00d294]"
             />
             <button
               type="submit"
               disabled={loading || (!input.trim() && attachments.length === 0)}
-              className="h-[46px] px-4 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-45 text-[#121214] font-semibold inline-flex items-center gap-1.5 text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="h-[46px] px-4 rounded-lg bg-emerald-600 dark:bg-[#00d294] hover:opacity-90 disabled:opacity-45 text-white dark:text-[#09090b] font-semibold inline-flex items-center gap-1.5 text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               <Send className="w-4 h-4" />
               <span>ارسال</span>

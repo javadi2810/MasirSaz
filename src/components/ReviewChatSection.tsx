@@ -136,12 +136,12 @@ export function ReviewChatSection({
   };
 
   return (
-    <section className="rounded-xl border border-slate-200 dark:border-[rgba(244,244,245,0.08)] bg-white dark:bg-[#18181b] overflow-hidden">
+    <section className="rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#18181b] overflow-hidden">
       {/* Header */}
-      <div className="px-5 py-4 border-b border-slate-200 dark:border-[rgba(244,244,245,0.08)] flex flex-wrap items-center justify-between gap-3">
+      <div className="px-5 py-4 border-b border-slate-200 dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-0.5">
           <div className="flex items-center gap-2">
-            <MessageSquare className="w-4 h-4 text-amber-600 dark:text-amber-500 shrink-0" />
+            <MessageSquare className="w-4 h-4 text-emerald-600 dark:text-[#00d294] shrink-0" />
             <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
               گفتگوی آزاد نقد و بررسی با هوش مصنوعی
             </h2>
@@ -182,7 +182,7 @@ export function ReviewChatSection({
                   type="button"
                   disabled={loading}
                   onClick={() => void sendMessage(prompt)}
-                  className="text-right p-3 rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.08)] bg-slate-50/70 dark:bg-white/[0.03] text-xs text-slate-700 dark:text-slate-200 hover:border-amber-500/60 transition-colors cursor-pointer disabled:opacity-50"
+                  className="text-right p-3 rounded-lg border border-slate-200 dark:border-white/[0.08] bg-slate-50/70 dark:bg-white/[0.03] text-xs text-slate-700 dark:text-slate-200 hover:border-[#00d294]/60 transition-colors cursor-pointer disabled:opacity-50"
                 >
                   {prompt}
                 </button>
@@ -204,8 +204,8 @@ export function ReviewChatSection({
               <div
                 className={`max-w-[92%] sm:max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-7 space-y-2.5 ${
                   isUser
-                    ? 'bg-amber-500 text-[#121214] font-semibold rounded-br-sm'
-                    : 'bg-slate-50 dark:bg-[#121214]/80 border border-slate-200 dark:border-[rgba(244,244,245,0.08)] text-slate-800 dark:text-slate-200 rounded-bl-sm'
+                    ? 'bg-emerald-600 dark:bg-[#00d294] text-white dark:text-[#09090b] font-semibold rounded-br-sm'
+                    : 'bg-slate-50 dark:bg-[#09090b]/80 border border-slate-200 dark:border-white/[0.08] text-slate-800 dark:text-slate-200 rounded-bl-sm'
                 }`}
               >
                 {msg.attachments && msg.attachments.length > 0 && (
@@ -219,7 +219,7 @@ export function ReviewChatSection({
                 )}
 
                 {!isUser && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/70 dark:border-[rgba(244,244,245,0.08)]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/70 dark:border-white/[0.08]">
                     <span className="text-[11px] text-slate-500 dark:text-slate-400">
                       {msg.referencedFiles && msg.referencedFiles.length > 0
                         ? `بررسی‌شده روی ${msg.referencedFiles.length} فایل واقعی پروژه`
@@ -230,10 +230,10 @@ export function ReviewChatSection({
                 )}
 
                 {!isUser && suggested && (
-                  <div className="rounded-xl border border-amber-500/30 bg-amber-50/70 dark:bg-amber-500/[0.08] p-3 space-y-2">
+                  <div className="rounded-xl border border-amber-500/30 bg-emerald-50/70 dark:bg-[#00d294]/[0.08] p-3 space-y-2">
                     <div className="flex items-start justify-between gap-3">
                       <div className="space-y-0.5 min-w-0">
-                        <div className="text-[11px] font-medium text-amber-700 dark:text-amber-400">
+                        <div className="text-[11px] font-medium text-emerald-700 dark:text-[#00d294]">
                           ایراد پیشنهادی برای ثبت در لیست ({suggested.category})
                         </div>
                         <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">
@@ -244,7 +244,7 @@ export function ReviewChatSection({
                         type="button"
                         disabled={alreadyAdded}
                         onClick={() => handleAddSuggestedIssue(msg.id, suggested)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:bg-emerald-600 disabled:opacity-90 text-[#121214] font-semibold text-[11px] font-medium cursor-pointer whitespace-nowrap shrink-0"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 dark:bg-[#00d294] hover:opacity-90 disabled:bg-emerald-600 disabled:opacity-90 text-white dark:text-[#09090b] font-semibold text-[11px] font-medium cursor-pointer whitespace-nowrap shrink-0"
                       >
                         {alreadyAdded ? (
                           <>
@@ -268,7 +268,7 @@ export function ReviewChatSection({
 
         {loading && (
           <div className="flex justify-start">
-            <div className="inline-flex items-center gap-2 rounded-2xl rounded-bl-sm bg-slate-50 dark:bg-[#121214]/80 border border-slate-200 dark:border-[rgba(244,244,245,0.08)] px-4 py-2.5 text-xs text-slate-600 dark:text-slate-400">
+            <div className="inline-flex items-center gap-2 rounded-2xl rounded-bl-sm bg-slate-50 dark:bg-[#09090b]/80 border border-slate-200 dark:border-white/[0.08] px-4 py-2.5 text-xs text-slate-600 dark:text-slate-400">
               <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-500" />
               <span>در حال بررسی آخرین کد پروژه و تحلیل پاسخ...</span>
             </div>
@@ -278,7 +278,7 @@ export function ReviewChatSection({
       </div>
 
       {/* Composer */}
-      <div className="px-3.5 sm:px-5 py-3 sm:py-3.5 border-t border-slate-200 dark:border-[rgba(244,244,245,0.08)] bg-slate-50/50 dark:bg-[#121214]/40 space-y-2">
+      <div className="px-3.5 sm:px-5 py-3 sm:py-3.5 border-t border-slate-200 dark:border-white/[0.08] bg-slate-50/50 dark:bg-[#09090b]/40 space-y-2">
         {error && (
           <div className="text-xs text-red-600 dark:text-red-400">{error}</div>
         )}
@@ -307,14 +307,14 @@ export function ReviewChatSection({
             }}
             rows={1}
             placeholder="فایل یا بخش موردنظر برای نقد را بنویس..."
-            className="flex-1 min-h-[44px] max-h-32 resize-none rounded-xl border border-slate-200 dark:border-[rgba(244,244,245,0.1)] bg-white dark:bg-[#121214] px-3 sm:px-3.5 py-2.5 text-[13px] sm:text-sm leading-5 sm:leading-6 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500"
+            className="flex-1 min-h-[44px] max-h-32 resize-none rounded-xl border border-slate-200 dark:border-white/[0.1] bg-white dark:bg-[#09090b] px-3 sm:px-3.5 py-2.5 text-[13px] sm:text-sm leading-5 sm:leading-6 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00d294]"
           />
           <button
             type="button"
             disabled={loading || (!input.trim() && attachments.length === 0)}
             onClick={() => void sendMessage()}
             aria-label="ارسال درخواست نقد"
-            className="inline-flex items-center justify-center gap-1.5 h-[44px] w-[44px] sm:w-auto px-0 sm:px-4 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-[#121214] font-semibold text-[13px] sm:text-sm font-medium cursor-pointer shrink-0"
+            className="inline-flex items-center justify-center gap-1.5 h-[44px] w-[44px] sm:w-auto px-0 sm:px-4 rounded-xl bg-emerald-600 dark:bg-[#00d294] hover:opacity-90 disabled:opacity-50 text-white dark:text-[#09090b] font-semibold text-[13px] sm:text-sm font-medium cursor-pointer shrink-0"
           >
             <Send className="w-4 h-4 shrink-0" />
             <span className="hidden sm:inline">بررسی</span>

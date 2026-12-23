@@ -24,8 +24,8 @@ export default function manifest(): ExtendedManifest {
     orientation: 'any',
     lang: 'fa',
     dir: 'rtl',
-    background_color: '#121214',
-    theme_color: '#121214',
+    background_color: '#09090b',
+    theme_color: '#09090b',
     categories: ['developer', 'productivity', 'utilities'],
     launch_handler: {
       client_mode: 'focus-existing',

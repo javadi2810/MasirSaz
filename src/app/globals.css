@@ -10,20 +10,24 @@
   --bg: #fafafa;
   --surface: #ffffff;
   --surface-border: rgba(24, 24, 27, 0.1);
-  --ink: #18181b;
+  --ink: #09090b;
   --muted: #71717a;
-  --accent: #f59e0b;
-  --success: #10b981;
+  --accent: #00a676;
+  --accent-surface: rgba(0, 166, 118, 0.1);
+  --accent-border: rgba(0, 166, 118, 0.3);
+  --success: #00a676;
 }
 
 .dark {
-  --bg: #121214;
+  --bg: #09090b;
   --surface: #18181b;
-  --surface-border: rgba(244, 244, 245, 0.08);
+  --surface-border: rgba(255, 255, 255, 0.08);
   --ink: #f4f4f5;
   --muted: #a1a1aa;
-  --accent: #f59e0b;
-  --success: #10b981;
+  --accent: #00d294;
+  --accent-surface: rgba(0, 210, 148, 0.1);
+  --accent-border: rgba(0, 210, 148, 0.3);
+  --success: #00d294;
 }
 
 @layer base {
@@ -46,7 +50,7 @@
 
   ::selection {
     background-color: var(--accent);
-    color: #121214;
+    color: var(--bg);
   }
 
   button,
@@ -81,8 +85,8 @@
 
 /* Subtle custom scrollbars for code panels and drawers */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
 }
 
 ::-webkit-scrollbar-track {
@@ -90,12 +94,20 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(100, 116, 139, 0.28);
+  background: rgba(113, 113, 122, 0.32);
   border-radius: 9999px;
 }
 
+.dark ::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.15);
+}
+
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(100, 116, 139, 0.45);
+  background: rgba(113, 113, 122, 0.5);
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.25);
 }
 
 @media (prefers-reduced-motion: reduce) {

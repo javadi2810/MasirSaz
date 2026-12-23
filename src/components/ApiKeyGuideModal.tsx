@@ -33,9 +33,9 @@ interface ApiKeyGuideModalProps {
 
 const BADGE_TONE_CLASSES: Record<ApiKeyGuideEntry['badgeTone'], string> = {
   emerald: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
-  indigo: 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400',
-  amber: 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300',
-  slate: 'border-slate-300 dark:border-[rgba(244,244,245,0.1)] bg-slate-100 dark:bg-white/[0.06] text-slate-700 dark:text-slate-300',
+  indigo: 'border-amber-500/30 bg-amber-500/10 text-emerald-700 dark:text-[#00d294]',
+  amber: 'border-amber-500/30 bg-amber-500/10 text-emerald-700 dark:text-[#00d294]',
+  slate: 'border-slate-300 dark:border-white/[0.1] bg-slate-100 dark:bg-white/[0.06] text-slate-700 dark:text-slate-300',
 };
 
 export function ApiKeyGuideModal({
@@ -107,11 +107,11 @@ export function ApiKeyGuideModal({
         aria-hidden="true"
       />
 
-      <div className="relative z-10 w-full max-w-4xl max-h-[90vh] flex flex-col rounded-2xl border border-slate-200 dark:border-[rgba(244,244,245,0.08)] bg-white dark:bg-[#18181b] shadow-2xl overflow-hidden">
+      <div className="relative z-10 w-full max-w-4xl max-h-[90vh] flex flex-col rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#18181b] shadow-2xl overflow-hidden">
         {/* Header */}
-        <div className="px-4 sm:px-6 py-3 sm:py-4 border-b border-slate-200 dark:border-[rgba(244,244,245,0.08)] flex items-center justify-between gap-3 shrink-0 bg-slate-50/70 dark:bg-white/[0.03]">
+        <div className="px-4 sm:px-6 py-3 sm:py-4 border-b border-slate-200 dark:border-white/[0.08] flex items-center justify-between gap-3 shrink-0 bg-slate-50/70 dark:bg-white/[0.03]">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl bg-amber-500 text-[#121214] font-semibold flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl bg-emerald-600 dark:bg-[#00d294] text-white dark:text-[#09090b] font-semibold flex items-center justify-center shrink-0">
               <KeyRound className="w-4 h-4" />
             </div>
             <div className="min-w-0">
@@ -141,7 +141,7 @@ export function ApiKeyGuideModal({
         <div
           role="tablist"
           aria-label="سرویس‌های هوش مصنوعی"
-          className="px-4 sm:px-6 py-2.5 border-b border-slate-200 dark:border-[rgba(244,244,245,0.08)] flex items-center gap-1.5 overflow-x-auto shrink-0"
+          className="px-4 sm:px-6 py-2.5 border-b border-slate-200 dark:border-white/[0.08] flex items-center gap-1.5 overflow-x-auto shrink-0"
         >
           {API_KEY_GUIDES.map((guide) => {
             const active = !showTroubleshooting && selectedId === guide.id;
@@ -173,7 +173,7 @@ export function ApiKeyGuideModal({
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               showTroubleshooting
                 ? 'bg-amber-600 text-white'
-                : 'text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40'
+                : 'text-emerald-700 dark:text-[#00d294] hover:bg-emerald-50 dark:hover:bg-amber-950/40'
             }`}
           >
             <AlertTriangle className="w-3.5 h-3.5" />
@@ -185,7 +185,7 @@ export function ApiKeyGuideModal({
         <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 sm:py-5 space-y-4 sm:space-y-5 text-[12.5px] sm:text-sm leading-6 sm:leading-7 text-slate-700 dark:text-slate-300">
           {showTroubleshooting ? (
             <div className="space-y-4">
-              <div className="rounded-xl border border-amber-500/30 bg-amber-50/70 dark:bg-amber-950/20 p-4 space-y-1">
+              <div className="rounded-xl border border-amber-500/30 bg-emerald-50/70 dark:bg-amber-950/20 p-4 space-y-1">
                 <h3 className="text-sm font-bold text-amber-800 dark:text-amber-300">
                   اگر کلید API ست نمی‌شود یا خطا می‌دهد، این موارد را چک کنید
                 </h3>
@@ -197,7 +197,7 @@ export function ApiKeyGuideModal({
                 {COMMON_TROUBLESHOOTING.map((item) => (
                   <div
                     key={item.title}
-                    className="rounded-xl border border-slate-200 dark:border-[rgba(244,244,245,0.08)] bg-slate-50/60 dark:bg-[#121214]/40 p-4 space-y-1.5"
+                    className="rounded-xl border border-slate-200 dark:border-white/[0.08] bg-slate-50/60 dark:bg-[#09090b]/40 p-4 space-y-1.5"
                   >
                     <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100">
                       {item.title}
@@ -212,7 +212,7 @@ export function ApiKeyGuideModal({
           ) : (
             <>
               {/* Provider overview card */}
-              <div className="rounded-xl border border-slate-200 dark:border-[rgba(244,244,245,0.08)] bg-slate-50/70 dark:bg-white/[0.03] p-3.5 sm:p-5 space-y-3 sm:space-y-4">
+              <div className="rounded-xl border border-slate-200 dark:border-white/[0.08] bg-slate-50/70 dark:bg-white/[0.03] p-3.5 sm:p-5 space-y-3 sm:space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5 sm:gap-4">
                   <div className="space-y-1.5 min-w-0 sm:flex-1">
                     <div className="flex flex-wrap items-center gap-2">
@@ -234,7 +234,7 @@ export function ApiKeyGuideModal({
                     href={activeGuide.portalUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center justify-center gap-1.5 w-full sm:w-auto px-3.5 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-[#121214] font-semibold text-xs font-medium whitespace-nowrap shrink-0 transition-colors"
+                    className="inline-flex items-center justify-center gap-1.5 w-full sm:w-auto px-3.5 py-2 rounded-lg bg-emerald-600 dark:bg-[#00d294] hover:opacity-90 text-white dark:text-[#09090b] font-semibold text-xs font-medium whitespace-nowrap shrink-0 transition-colors"
                   >
                     <ExternalLink className="w-3.5 h-3.5" />
                     <span>{activeGuide.portalLabel}</span>
@@ -251,7 +251,7 @@ export function ApiKeyGuideModal({
                       : 'sm:grid-cols-1'
                   }`}
                 >
-                  <div className="rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.08)] bg-white dark:bg-[#121214]/60 px-3 py-2 space-y-0.5">
+                  <div className="rounded-lg border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#09090b]/60 px-3 py-2 space-y-0.5">
                     <div className="text-[11px] text-slate-500 dark:text-slate-400">
                       شروع / فرمت کلید
                     </div>
@@ -264,7 +264,7 @@ export function ApiKeyGuideModal({
                   </div>
 
                   {activeGuide.baseUrl && (
-                    <div className="rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.08)] bg-white dark:bg-[#121214]/60 px-3 py-2 flex items-center justify-between gap-2">
+                    <div className="rounded-lg border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#09090b]/60 px-3 py-2 flex items-center justify-between gap-2">
                       <div className="min-w-0 space-y-0.5">
                         <div className="text-[11px] text-slate-500 dark:text-slate-400">
                           آدرس Base URL
@@ -280,7 +280,7 @@ export function ApiKeyGuideModal({
                         type="button"
                         onClick={() => void handleCopy('baseUrl', activeGuide.baseUrl!)}
                         aria-label="کپی Base URL"
-                        className="p-1.5 rounded-md text-slate-500 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-slate-100 dark:hover:bg-white/[0.06] cursor-pointer shrink-0"
+                        className="p-1.5 rounded-md text-slate-500 hover:text-emerald-600 dark:hover:text-[#00d294] hover:bg-slate-100 dark:hover:bg-white/[0.06] cursor-pointer shrink-0"
                       >
                         {copiedField === 'baseUrl' ? (
                           <Check className="w-3.5 h-3.5 text-emerald-500" />
@@ -292,7 +292,7 @@ export function ApiKeyGuideModal({
                   )}
 
                   {activeGuide.recommendedModel && (
-                    <div className="rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.08)] bg-white dark:bg-[#121214]/60 px-3 py-2 flex items-center justify-between gap-2">
+                    <div className="rounded-lg border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#09090b]/60 px-3 py-2 flex items-center justify-between gap-2">
                       <div className="min-w-0 space-y-0.5">
                         <div className="text-[11px] text-slate-500 dark:text-slate-400">
                           مدل پیشنهادی
@@ -308,7 +308,7 @@ export function ApiKeyGuideModal({
                         type="button"
                         onClick={() => void handleCopy('model', activeGuide.recommendedModel!)}
                         aria-label="کپی نام مدل"
-                        className="p-1.5 rounded-md text-slate-500 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-slate-100 dark:hover:bg-white/[0.06] cursor-pointer shrink-0"
+                        className="p-1.5 rounded-md text-slate-500 hover:text-emerald-600 dark:hover:text-[#00d294] hover:bg-slate-100 dark:hover:bg-white/[0.06] cursor-pointer shrink-0"
                       >
                         {copiedField === 'model' ? (
                           <Check className="w-3.5 h-3.5 text-emerald-500" />
@@ -321,14 +321,14 @@ export function ApiKeyGuideModal({
                 </div>
 
                 {/* Copyable portal URL row */}
-                <div className="flex items-center justify-between gap-2 rounded-lg border border-dashed border-slate-300 dark:border-[rgba(244,244,245,0.1)] bg-white/70 dark:bg-[#121214]/40 px-3 py-1.5 text-xs">
+                <div className="flex items-center justify-between gap-2 rounded-lg border border-dashed border-slate-300 dark:border-white/[0.1] bg-white/70 dark:bg-[#09090b]/40 px-3 py-1.5 text-xs">
                   <span dir="ltr" className="font-mono text-slate-600 dark:text-slate-300 truncate">
                     {activeGuide.portalUrl}
                   </span>
                   <button
                     type="button"
                     onClick={() => void handleCopy('portalUrl', activeGuide.portalUrl)}
-                    className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-600 dark:text-amber-500 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-[#00d294] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     {copiedField === 'portalUrl' ? (
                       <>
@@ -367,7 +367,7 @@ export function ApiKeyGuideModal({
                         className={`w-full text-right rounded-xl border p-3 sm:p-4 transition-colors flex items-start gap-2.5 sm:gap-3 cursor-pointer ${
                           isDone
                             ? 'border-emerald-500/40 bg-emerald-50/50 dark:bg-emerald-950/20'
-                            : 'border-slate-200 dark:border-[rgba(244,244,245,0.08)] bg-white dark:bg-[#121214]/40 hover:border-amber-500/40'
+                            : 'border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#09090b]/40 hover:border-[#00d294]/40'
                         }`}
                       >
                         <div
@@ -393,7 +393,7 @@ export function ApiKeyGuideModal({
                             {step.detail}
                           </p>
                           {step.hint && (
-                            <p className="text-[11px] text-amber-700 dark:text-amber-300 flex items-center gap-1 pt-0.5">
+                            <p className="text-[11px] text-emerald-700 dark:text-[#00d294] flex items-center gap-1 pt-0.5">
                               <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
                               <span>{step.hint}</span>
                             </p>
@@ -407,7 +407,7 @@ export function ApiKeyGuideModal({
 
               {/* Tips */}
               {activeGuide.tips.length > 0 && (
-                <div className="rounded-xl border border-slate-200 dark:border-[rgba(244,244,245,0.08)] bg-slate-50/60 dark:bg-[#121214]/40 p-4 space-y-1.5">
+                <div className="rounded-xl border border-slate-200 dark:border-white/[0.08] bg-slate-50/60 dark:bg-[#09090b]/40 p-4 space-y-1.5">
                   <div className="text-xs font-bold text-slate-900 dark:text-slate-100">
                     نکات مهم
                   </div>
@@ -423,7 +423,7 @@ export function ApiKeyGuideModal({
         </div>
 
         {/* Footer */}
-        <div className="px-5 sm:px-6 py-3.5 border-t border-slate-200 dark:border-[rgba(244,244,245,0.08)] bg-slate-50/70 dark:bg-white/[0.03] flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <div className="px-5 sm:px-6 py-3.5 border-t border-slate-200 dark:border-white/[0.08] bg-slate-50/70 dark:bg-white/[0.03] flex flex-wrap items-center justify-between gap-3 shrink-0">
           <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
             <span>کلیدها فقط در مرورگر خودتان ذخیره می‌شوند.</span>
@@ -440,7 +440,7 @@ export function ApiKeyGuideModal({
                   });
                   onClose();
                 }}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-[#121214] font-semibold text-xs font-medium cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 dark:bg-[#00d294] hover:opacity-90 text-white dark:text-[#09090b] font-semibold text-xs font-medium cursor-pointer whitespace-nowrap"
               >
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 <span>اعمال تنظیمات {activeGuide.shortLabel} در صفحه</span>

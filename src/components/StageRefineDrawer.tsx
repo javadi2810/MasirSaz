@@ -171,9 +171,9 @@ export function StageRefineDrawer({
         onClick={onClose}
         aria-hidden="true"
       />
-      <aside className="relative z-10 w-full max-w-2xl h-full bg-white dark:bg-[#18181b] border-r border-slate-200 dark:border-[rgba(244,244,245,0.08)] flex flex-col">
+      <aside className="relative z-10 w-full max-w-2xl h-full bg-white dark:bg-[#18181b] border-r border-slate-200 dark:border-white/[0.08] flex flex-col">
         {/* Header */}
-        <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-slate-200 dark:border-[rgba(244,244,245,0.08)] shrink-0">
+        <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-slate-200 dark:border-white/[0.08] shrink-0">
           <div className="min-w-0">
             <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
               گفتگو و بازطراحی مرحله · {phaseTitle}
@@ -195,7 +195,7 @@ export function StageRefineDrawer({
         {/* Messages */}
         <div className="flex-1 overflow-y-auto px-5 py-5 space-y-5">
           {/* Current prompt summary */}
-          <div className="pb-4 border-b border-slate-200 dark:border-[rgba(244,244,245,0.08)]">
+          <div className="pb-4 border-b border-slate-200 dark:border-white/[0.08]">
             <div className="flex items-center justify-between gap-2 mb-2">
               <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
                 پرامپت فعلی این مرحله
@@ -206,7 +206,7 @@ export function StageRefineDrawer({
               {stage.description}
             </p>
             {resolveStageIdeas(stage, ideaItems).length > 0 && (
-              <p className="text-[11px] text-amber-600 dark:text-amber-500 mt-2">
+              <p className="text-[11px] text-emerald-600 dark:text-[#00d294] mt-2">
                 مربوط به ایده:{' '}
                 {resolveStageIdeas(stage, ideaItems)
                   .map((li) => (li.title ? `#${li.number} (${li.title})` : `#${li.number}`))
@@ -226,7 +226,7 @@ export function StageRefineDrawer({
                     key={s}
                     type="button"
                     onClick={() => handleSend(s)}
-                    className="px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.1)] text-slate-700 dark:text-slate-300 hover:border-amber-500/60 hover:text-amber-600 dark:hover:text-amber-400 transition-colors cursor-pointer"
+                    className="px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-white/[0.1] text-slate-700 dark:text-slate-300 hover:border-[#00d294]/60 hover:text-emerald-600 dark:hover:text-[#00d294] transition-colors cursor-pointer"
                   >
                     {s}
                   </button>
@@ -243,8 +243,8 @@ export function StageRefineDrawer({
               <div
                 className={`max-w-[92%] rounded-xl px-4 py-3 ${
                   msg.role === 'user'
-                    ? 'bg-amber-500 text-[#121214] font-semibold'
-                    : 'bg-slate-50 dark:bg-[#121214] border border-slate-200 dark:border-[rgba(244,244,245,0.08)] text-slate-800 dark:text-slate-100'
+                    ? 'bg-emerald-600 dark:bg-[#00d294] text-white dark:text-[#09090b] font-semibold'
+                    : 'bg-slate-50 dark:bg-[#09090b] border border-slate-200 dark:border-white/[0.08] text-slate-800 dark:text-slate-100'
                 }`}
               >
                 {msg.role === 'user' ? (
@@ -256,7 +256,7 @@ export function StageRefineDrawer({
                   <SafeMessageText text={msg.content} />
                 )}
                 {msg.referencedFiles && msg.referencedFiles.length > 0 && (
-                  <div className="mt-2 pt-2 border-t border-slate-200/70 dark:border-[rgba(244,244,245,0.08)] text-[11px] text-slate-500 dark:text-slate-400 font-mono" dir="ltr">
+                  <div className="mt-2 pt-2 border-t border-slate-200/70 dark:border-white/[0.08] text-[11px] text-slate-500 dark:text-slate-400 font-mono" dir="ltr">
                     Ref: {msg.referencedFiles.slice(0, 4).join(', ')}
                   </div>
                 )}
@@ -300,14 +300,14 @@ export function StageRefineDrawer({
                 </div>
                 <div>
                   <span className="text-slate-500 dark:text-slate-400">پیام کامیت: </span>
-                  <code dir="ltr" className="font-mono text-amber-700 dark:text-amber-400">
+                  <code dir="ltr" className="font-mono text-emerald-700 dark:text-[#00d294]">
                     {pendingUpdate.commitMessage}
                   </code>
                 </div>
                 {pendingUpdate.relatedIdeaNumbers && pendingUpdate.relatedIdeaNumbers.length > 0 && (
                   <div>
                     <span className="text-slate-500 dark:text-slate-400">ایده‌های مرتبط: </span>
-                    <span dir="ltr" className="font-mono text-amber-700 dark:text-amber-400">
+                    <span dir="ltr" className="font-mono text-emerald-700 dark:text-[#00d294]">
                       {pendingUpdate.relatedIdeaNumbers.map((n) => `#${n}`).join(', ')}
                     </span>
                   </div>
@@ -336,7 +336,7 @@ export function StageRefineDrawer({
             e.preventDefault();
             void handleSend();
           }}
-          className="px-5 py-4 border-t border-slate-200 dark:border-[rgba(244,244,245,0.08)] shrink-0"
+          className="px-5 py-4 border-t border-slate-200 dark:border-white/[0.08] shrink-0"
         >
           <AttachmentPreviewStrip
             attachments={attachments}
@@ -361,12 +361,12 @@ export function StageRefineDrawer({
               }}
               rows={2}
               placeholder="مثلاً: این مرحله را به دو کار کوچک‌تر تقسیم کن یا عکس/فایل بفرست..."
-              className="flex-1 resize-none rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.1)] bg-slate-50 dark:bg-[#121214] px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500"
+              className="flex-1 resize-none rounded-lg border border-slate-200 dark:border-white/[0.1] bg-slate-50 dark:bg-[#09090b] px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00d294]"
             />
             <button
               type="submit"
               disabled={loading || (!input.trim() && attachments.length === 0)}
-              className="h-[46px] px-4 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-45 text-[#121214] font-semibold inline-flex items-center gap-1.5 text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="h-[46px] px-4 rounded-lg bg-emerald-600 dark:bg-[#00d294] hover:opacity-90 disabled:opacity-45 text-white dark:text-[#09090b] font-semibold inline-flex items-center gap-1.5 text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               <Send className="w-4 h-4" />
               <span>ارسال</span>

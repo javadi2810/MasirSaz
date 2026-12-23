@@ -108,7 +108,7 @@ export function ChatView({
   return (
     <div className="flex flex-col h-[calc(100dvh-120px)] sm:h-[calc(100dvh-152px)] lg:h-[calc(100dvh-108px)] min-h-[340px] max-w-4xl">
       {/* Header: single compact row on mobile, full details on desktop */}
-      <div className="flex items-center justify-between gap-2 pb-2.5 sm:pb-4 border-b border-slate-200 dark:border-[rgba(244,244,245,0.08)] shrink-0">
+      <div className="flex items-center justify-between gap-2 pb-2.5 sm:pb-4 border-b border-slate-200 dark:border-white/[0.08] shrink-0">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
             <h1 className="text-[15px] sm:text-xl font-bold text-slate-900 dark:text-slate-50 truncate">
@@ -129,7 +129,7 @@ export function ChatView({
             onClick={onGoToIdeas}
             aria-label="به‌روزرسانی نقشه"
             title="به‌روزرسانی نقشه"
-            className="inline-flex items-center justify-center gap-1.5 w-8 h-8 sm:w-auto sm:h-auto sm:px-3 sm:py-1.5 rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.1)] text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/[0.06] cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex items-center justify-center gap-1.5 w-8 h-8 sm:w-auto sm:h-auto sm:px-3 sm:py-1.5 rounded-lg border border-slate-200 dark:border-white/[0.1] text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/[0.06] cursor-pointer whitespace-nowrap shrink-0"
           >
             <RefreshCw className="w-3.5 h-3.5 shrink-0" />
             <span className="hidden sm:inline">به‌روزرسانی نقشه</span>
@@ -160,7 +160,7 @@ export function ChatView({
                   key={q}
                   type="button"
                   onClick={() => sendMessage(q)}
-                  className="text-right p-3 sm:p-3.5 rounded-xl border border-slate-200 dark:border-[rgba(244,244,245,0.08)] bg-white dark:bg-[#18181b] text-[12px] sm:text-xs text-slate-700 dark:text-slate-200 hover:border-amber-500/60 transition-colors cursor-pointer"
+                  className="text-right p-3 sm:p-3.5 rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#18181b] text-[12px] sm:text-xs text-slate-700 dark:text-slate-200 hover:border-[#00d294]/60 transition-colors cursor-pointer"
                 >
                   {q}
                 </button>
@@ -180,8 +180,8 @@ export function ChatView({
             <div
               className={`max-w-[94%] sm:max-w-[85%] rounded-2xl px-3.5 py-2.5 sm:px-4 sm:py-3 ${
                 msg.role === 'user'
-                  ? 'bg-amber-500 text-[#121214] font-semibold'
-                  : 'bg-white dark:bg-[#18181b] border border-slate-200 dark:border-[rgba(244,244,245,0.08)] text-slate-800 dark:text-slate-100'
+                  ? 'bg-emerald-600 dark:bg-[#00d294] text-white dark:text-[#09090b] font-semibold'
+                  : 'bg-white dark:bg-[#18181b] border border-slate-200 dark:border-white/[0.08] text-slate-800 dark:text-slate-100'
               }`}
             >
               {msg.role === 'user' ? (
@@ -195,7 +195,7 @@ export function ChatView({
               {msg.referencedFiles && msg.referencedFiles.length > 0 && (
                 <div
                   dir="ltr"
-                  className="mt-2.5 pt-2 border-t border-slate-200/70 dark:border-[rgba(244,244,245,0.08)] text-[11px] font-mono text-slate-500 dark:text-slate-400"
+                  className="mt-2.5 pt-2 border-t border-slate-200/70 dark:border-white/[0.08] text-[11px] font-mono text-slate-500 dark:text-slate-400"
                 >
                   Context: {msg.referencedFiles.slice(0, 6).join(', ')}
                 </div>
@@ -225,7 +225,7 @@ export function ChatView({
           e.preventDefault();
           void sendMessage();
         }}
-        className="pt-2.5 sm:pt-4 border-t border-slate-200 dark:border-[rgba(244,244,245,0.08)] shrink-0"
+        className="pt-2.5 sm:pt-4 border-t border-slate-200 dark:border-white/[0.08] shrink-0"
       >
         <AttachmentPreviewStrip
           attachments={attachments}
@@ -251,13 +251,13 @@ export function ChatView({
             }}
             rows={1}
             placeholder="درباره پروژه، کد یا فایل بپرس..."
-            className="flex-1 min-h-[44px] sm:min-h-[52px] max-h-32 resize-none rounded-xl border border-slate-200 dark:border-[rgba(244,244,245,0.1)] bg-white dark:bg-[#18181b] px-3 sm:px-4 py-2.5 sm:py-3 text-[13px] sm:text-sm leading-5 sm:leading-6 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500"
+            className="flex-1 min-h-[44px] sm:min-h-[52px] max-h-32 resize-none rounded-xl border border-slate-200 dark:border-white/[0.1] bg-white dark:bg-[#18181b] px-3 sm:px-4 py-2.5 sm:py-3 text-[13px] sm:text-sm leading-5 sm:leading-6 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00d294]"
           />
           <button
             type="submit"
             disabled={loading || (!input.trim() && attachments.length === 0)}
             aria-label="ارسال پیام"
-            className="h-[44px] sm:h-[52px] w-[44px] sm:w-auto px-0 sm:px-5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-45 text-[#121214] font-semibold inline-flex items-center justify-center gap-2 text-[13px] sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            className="h-[44px] sm:h-[52px] w-[44px] sm:w-auto px-0 sm:px-5 rounded-xl bg-emerald-600 dark:bg-[#00d294] hover:opacity-90 disabled:opacity-45 text-white dark:text-[#09090b] font-semibold inline-flex items-center justify-center gap-2 text-[13px] sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             <Send className="w-4 h-4 shrink-0" />
             <span className="hidden sm:inline">ارسال</span>

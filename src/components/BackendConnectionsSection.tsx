@@ -64,7 +64,7 @@ const STATUS_META: Record<
   partial: {
     label: 'اتصال ناقص / ترکیبی',
     shortLabel: 'ناقص',
-    cardClass: 'border-amber-500/35 bg-amber-50/40 dark:bg-amber-950/15',
+    cardClass: 'border-amber-500/35 bg-emerald-50/40 dark:bg-amber-950/15',
     badgeClass:
       'bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30',
     dotClass: 'bg-amber-500',
@@ -82,15 +82,15 @@ const OVERALL_STYLE: Record<BackendAnalysis['overallStatus'], string> = {
   full_backend:
     'border-emerald-500/35 bg-emerald-50/60 dark:bg-emerald-950/20 text-emerald-800 dark:text-emerald-200',
   hybrid:
-    'border-amber-500/35 bg-amber-50/60 dark:bg-amber-950/20 text-amber-800 dark:text-amber-200',
+    'border-amber-500/35 bg-emerald-50/60 dark:bg-amber-950/20 text-amber-800 dark:text-amber-200',
   mostly_frontend:
     'border-rose-500/35 bg-rose-50/60 dark:bg-rose-950/20 text-rose-800 dark:text-rose-200',
 };
 
 const PRIORITY_META: Record<PriorityLevel, { label: string; className: string }> = {
   critical: { label: 'بحرانی', className: 'text-red-600 dark:text-red-400' },
-  high: { label: 'بالا', className: 'text-amber-700 dark:text-amber-400' },
-  medium: { label: 'متوسط', className: 'text-amber-600 dark:text-amber-500' },
+  high: { label: 'بالا', className: 'text-emerald-700 dark:text-[#00d294]' },
+  medium: { label: 'متوسط', className: 'text-emerald-600 dark:text-[#00d294]' },
   low: { label: 'کم', className: 'text-slate-500 dark:text-slate-400' },
 };
 
@@ -113,12 +113,12 @@ const KIND_META: Record<BackendPartKind, { label: string; icon: typeof Server; t
   middleware: {
     label: 'میان‌افزار',
     icon: Layers,
-    tone: 'text-amber-600 dark:text-amber-400 bg-amber-500/10 border-amber-500/25',
+    tone: 'text-emerald-600 dark:text-[#00d294] bg-amber-500/10 border-amber-500/25',
   },
   service: {
     label: 'سرویس سرور',
     icon: Server,
-    tone: 'text-amber-600 dark:text-amber-500 bg-amber-500/10 border-amber-500/25',
+    tone: 'text-emerald-600 dark:text-[#00d294] bg-amber-500/10 border-amber-500/25',
   },
   storage: {
     label: 'ذخیره‌سازی',
@@ -135,8 +135,8 @@ const KIND_META: Record<BackendPartKind, { label: string; icon: typeof Server; t
 const METHOD_BADGE: Record<string, string> = {
   GET: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
   POST: 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30',
-  PUT: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30',
-  PATCH: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30',
+  PUT: 'bg-amber-500/15 text-emerald-700 dark:text-[#00d294] border-amber-500/30',
+  PATCH: 'bg-amber-500/15 text-emerald-700 dark:text-[#00d294] border-amber-500/30',
   DELETE: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30',
 };
 
@@ -253,7 +253,7 @@ export function BackendConnectionsSection({
 
   if (!repoId) {
     return (
-      <div className="rounded-xl border border-dashed border-slate-300 dark:border-[rgba(244,244,245,0.1)] py-10 px-5 text-center space-y-3">
+      <div className="rounded-xl border border-dashed border-slate-300 dark:border-white/[0.1] py-10 px-5 text-center space-y-3">
         <Server className="w-8 h-8 text-slate-400 mx-auto" />
         <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
           برای دیدن بخش‌های بک‌اند و اتصال صفحات سایت، ابتدا ریپازیتوری را کلون کن.
@@ -264,7 +264,7 @@ export function BackendConnectionsSection({
         <button
           type="button"
           onClick={onGoToRepo}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-[#121214] font-semibold text-xs font-medium cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 dark:bg-[#00d294] hover:opacity-90 text-white dark:text-[#09090b] font-semibold text-xs font-medium cursor-pointer"
         >
           <span>رفتن به تب ریپازیتوری</span>
         </button>
@@ -275,7 +275,7 @@ export function BackendConnectionsSection({
   return (
     <div className="space-y-4 sm:space-y-6">
       {/* Header card */}
-      <section className="rounded-xl border border-slate-200 dark:border-[rgba(244,244,245,0.08)] bg-white dark:bg-[#18181b] p-4 sm:p-5 space-y-3 sm:space-y-4">
+      <section className="rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#18181b] p-4 sm:p-5 space-y-3 sm:space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="space-y-1 min-w-0">
             <div className="flex items-center gap-2">
@@ -294,7 +294,7 @@ export function BackendConnectionsSection({
               type="button"
               disabled={scanLoading}
               onClick={() => void loadScan()}
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.1)] bg-white dark:bg-[#121214] hover:bg-slate-50 dark:hover:bg-white/[0.06] disabled:opacity-50 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-white/[0.1] bg-white dark:bg-[#09090b] hover:bg-slate-50 dark:hover:bg-white/[0.06] disabled:opacity-50 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer whitespace-nowrap"
             >
               {scanLoading ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -333,7 +333,7 @@ export function BackendConnectionsSection({
               <span
                 key={tech}
                 dir="ltr"
-                className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-white/[0.06] border border-slate-200 dark:border-[rgba(244,244,245,0.1)] text-[11px] font-mono text-slate-700 dark:text-slate-300"
+                className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-white/[0.06] border border-slate-200 dark:border-white/[0.1] text-[11px] font-mono text-slate-700 dark:text-slate-300"
               >
                 {tech}
               </span>
@@ -344,7 +344,7 @@ export function BackendConnectionsSection({
         {/* Quick stats */}
         {scan && (
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
-            <div className="rounded-lg border border-slate-200/80 dark:border-[rgba(244,244,245,0.08)] bg-slate-50/70 dark:bg-white/[0.03] px-3 py-2">
+            <div className="rounded-lg border border-slate-200/80 dark:border-white/[0.08] bg-slate-50/70 dark:bg-white/[0.03] px-3 py-2">
               <div className="text-[11px] text-slate-500 dark:text-slate-400">فایل‌های بک‌اند</div>
               <div className="text-lg font-bold tabular-nums text-slate-900 dark:text-slate-100">
                 {scan.stats.backendFileCount}
@@ -394,7 +394,7 @@ export function BackendConnectionsSection({
       )}
 
       {!aiLoading && isOutdated && (
-        <div className="rounded-xl border border-amber-500/40 bg-amber-50/80 dark:bg-amber-950/25 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div className="rounded-xl border border-amber-500/40 bg-emerald-50/80 dark:bg-amber-950/25 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div className="flex items-start gap-2 text-xs text-amber-800 dark:text-amber-200 leading-6">
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
             <span>
@@ -405,7 +405,7 @@ export function BackendConnectionsSection({
           <button
             type="button"
             onClick={() => void handleRunAI()}
-            className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-[#121214] text-xs font-medium cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-emerald-600 dark:bg-[#00d294] text-white dark:text-[#09090b] text-xs font-medium cursor-pointer whitespace-nowrap shrink-0"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             <span>به‌روزرسانی تحلیل</span>
@@ -414,7 +414,7 @@ export function BackendConnectionsSection({
       )}
 
       {/* Real scanned backend inventory (always visible without needing AI) */}
-      <section className="rounded-xl border border-slate-200 dark:border-[rgba(244,244,245,0.08)] bg-white dark:bg-[#18181b] overflow-hidden">
+      <section className="rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#18181b] overflow-hidden">
         <button
           type="button"
           onClick={() => setShowInventory((v) => !v)}
@@ -437,7 +437,7 @@ export function BackendConnectionsSection({
         </button>
 
         {showInventory && (
-          <div className="px-4 pb-4 pt-2 border-t border-slate-200 dark:border-[rgba(244,244,245,0.08)] space-y-4">
+          <div className="px-4 pb-4 pt-2 border-t border-slate-200 dark:border-white/[0.08] space-y-4">
             {scanLoading && !scan ? (
               <div className="py-6 flex items-center justify-center gap-2 text-xs text-slate-500">
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -464,7 +464,7 @@ export function BackendConnectionsSection({
                             className={`rounded-lg border p-2.5 space-y-1 ${
                               isUsed
                                 ? 'border-emerald-500/25 bg-emerald-50/30 dark:bg-emerald-950/10'
-                                : 'border-amber-500/25 bg-amber-50/30 dark:bg-amber-950/10'
+                                : 'border-amber-500/25 bg-emerald-50/30 dark:bg-amber-950/10'
                             }`}
                           >
                             <div className="flex items-center gap-2 min-w-0">
@@ -507,7 +507,7 @@ export function BackendConnectionsSection({
                                   </span>
                                 </span>
                               ) : (
-                                <span className="text-amber-700 dark:text-amber-400 inline-flex items-center gap-1">
+                                <span className="text-emerald-700 dark:text-[#00d294] inline-flex items-center gap-1">
                                   <Unplug className="w-3 h-3 shrink-0" />
                                   <span>در اسکن مستقیم فرانت‌اند فراخوانی دیده نشد</span>
                                 </span>
@@ -607,7 +607,7 @@ export function BackendConnectionsSection({
       {analysis ? (
         <div className="space-y-4">
           {/* Overall verdict */}
-          <section className="rounded-xl border border-slate-200 dark:border-[rgba(244,244,245,0.08)] bg-white dark:bg-[#18181b] p-4 sm:p-5 space-y-3">
+          <section className="rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#18181b] p-4 sm:p-5 space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 <span
@@ -632,8 +632,8 @@ export function BackendConnectionsSection({
             </p>
 
             {analysis.recommendedNextSteps.length > 0 && (
-              <div className="rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.08)] bg-slate-50/70 dark:bg-white/[0.03] p-3 space-y-1.5">
-                <h3 className="text-xs font-semibold text-amber-700 dark:text-amber-500">
+              <div className="rounded-lg border border-slate-200 dark:border-white/[0.08] bg-slate-50/70 dark:bg-white/[0.03] p-3 space-y-1.5">
+                <h3 className="text-xs font-semibold text-emerald-700 dark:text-[#00d294]">
                   اولویت‌های پیشنهادی برای تکمیل و اتصال بک‌اند:
                 </h3>
                 <ul className="space-y-1 text-xs text-slate-700 dark:text-slate-300 leading-6">
@@ -653,7 +653,7 @@ export function BackendConnectionsSection({
             <h3 className="text-[14px] sm:text-base font-semibold text-slate-900 dark:text-slate-100">
               وضعیت اتصال تک‌تک بخش‌های سایت + آموزش مرحله‌به‌مرحله و پرامپت‌ها
             </h3>
-            <div className="grid grid-cols-4 sm:inline-flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-[#121214] border border-slate-200/70 dark:border-[rgba(244,244,245,0.08)] w-full sm:w-auto">
+            <div className="grid grid-cols-4 sm:inline-flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-[#09090b] border border-slate-200/70 dark:border-white/[0.08] w-full sm:w-auto">
               {(
                 [
                   { id: 'all', label: `همه (${sectionCounts.total})` },
@@ -702,7 +702,7 @@ export function BackendConnectionsSection({
                       className={`mt-0.5 w-6 h-6 rounded-md flex items-center justify-center border transition-colors cursor-pointer shrink-0 ${
                         sec.done
                           ? 'bg-emerald-600 border-emerald-600 text-white'
-                          : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-[#121214] hover:border-sky-500 text-transparent'
+                          : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-[#09090b] hover:border-sky-500 text-transparent'
                       }`}
                     >
                       <Check className="w-4 h-4" />
@@ -769,10 +769,10 @@ export function BackendConnectionsSection({
                   </div>
 
                   {isExpanded && (
-                    <div className="px-4 pb-4 pt-3 border-t border-slate-200/70 dark:border-[rgba(244,244,245,0.06)] space-y-4 bg-white/60 dark:bg-[#0B0F19]/40 rounded-b-xl">
+                    <div className="px-4 pb-4 pt-3 border-t border-slate-200/70 dark:border-white/[0.06] space-y-4 bg-white/60 dark:bg-[#0B0F19]/40 rounded-b-xl">
                       {/* Connected files & endpoints map */}
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        <div className="rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.08)] bg-white dark:bg-white/[0.03] p-3 space-y-1.5">
+                        <div className="rounded-lg border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-white/[0.03] p-3 space-y-1.5">
                           <div className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
                             فایل‌های فرانت‌اند این بخش
                           </div>
@@ -787,7 +787,7 @@ export function BackendConnectionsSection({
                           )}
                         </div>
 
-                        <div className="rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.08)] bg-white dark:bg-white/[0.03] p-3 space-y-1.5">
+                        <div className="rounded-lg border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-white/[0.03] p-3 space-y-1.5">
                           <div className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
                             بک‌اند و مسیرهای API متصل
                           </div>
@@ -814,7 +814,7 @@ export function BackendConnectionsSection({
 
                       {/* Missing / improvement note */}
                       {sec.missingBackend && (
-                        <div className="rounded-lg border border-slate-200/80 dark:border-[rgba(244,244,245,0.08)] bg-white dark:bg-white/[0.03] px-3 py-2.5 text-xs text-slate-700 dark:text-slate-300 leading-6">
+                        <div className="rounded-lg border border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-white/[0.03] px-3 py-2.5 text-xs text-slate-700 dark:text-slate-300 leading-6">
                           <span className="font-semibold text-slate-900 dark:text-slate-100">
                             {sec.status === 'connected'
                               ? 'پیشنهاد تکمیل و مقاوم‌سازی: '
@@ -839,7 +839,7 @@ export function BackendConnectionsSection({
                             {sec.steps.map((step, sIdx) => (
                               <li
                                 key={sIdx}
-                                className="flex items-start gap-2.5 rounded-lg border border-slate-200/80 dark:border-[rgba(244,244,245,0.08)] bg-white dark:bg-white/[0.03] p-3"
+                                className="flex items-start gap-2.5 rounded-lg border border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-white/[0.03] p-3"
                               >
                                 <span className="w-5 h-5 rounded-full bg-sky-600 text-white text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
                                   {sIdx + 1}
@@ -889,7 +889,7 @@ export function BackendConnectionsSection({
 
                       {/* Commit message */}
                       {sec.commitMessage && (
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-slate-200/70 dark:border-[rgba(244,244,245,0.06)]">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-slate-200/70 dark:border-white/[0.06]">
                           <div className="flex items-center gap-2 min-w-0">
                             <GitCommitHorizontal className="w-4 h-4 text-slate-400 shrink-0" />
                             <code

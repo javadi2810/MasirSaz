@@ -65,8 +65,8 @@ type ReviewSubTab = 'architecture' | 'backend' | 'monetization';
 
 const SEVERITY_META: Record<PriorityLevel, { label: string; textClass: string }> = {
   critical: { label: 'بحرانی', textClass: 'text-red-600 dark:text-red-400' },
-  high: { label: 'بالا', textClass: 'text-amber-700 dark:text-amber-400' },
-  medium: { label: 'متوسط', textClass: 'text-amber-600 dark:text-amber-500' },
+  high: { label: 'بالا', textClass: 'text-emerald-700 dark:text-[#00d294]' },
+  medium: { label: 'متوسط', textClass: 'text-emerald-600 dark:text-[#00d294]' },
   low: { label: 'کم', textClass: 'text-slate-500 dark:text-slate-400' },
 };
 
@@ -187,7 +187,7 @@ export function ReviewView({
               (subTab === 'monetization' && !(review.monetization?.actionPlan?.length))
             }
             onClick={onSyncAfterPull}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.1)] bg-white dark:bg-[#121214] hover:bg-slate-50 dark:hover:bg-white/[0.06] disabled:opacity-50 text-[11.5px] sm:text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer whitespace-nowrap shrink-0"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg border border-slate-200 dark:border-white/[0.1] bg-white dark:bg-[#09090b] hover:bg-slate-50 dark:hover:bg-white/[0.06] disabled:opacity-50 text-[11.5px] sm:text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer whitespace-nowrap shrink-0"
           >
             {syncingAfterPull ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -221,7 +221,7 @@ export function ReviewView({
                 type="button"
                 disabled={reviewLoading}
                 onClick={() => (project.repoId ? onRunReview() : onGoToRepo())}
-                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-[11.5px] sm:text-xs font-medium text-[#121214] font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg bg-emerald-600 dark:bg-[#00d294] hover:opacity-90 disabled:opacity-50 text-[11.5px] sm:text-xs font-medium text-white dark:text-[#09090b] font-semibold cursor-pointer whitespace-nowrap shrink-0"
               >
                 {reviewLoading ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -242,7 +242,7 @@ export function ReviewView({
       </section>
 
       {/* Switcher between Architecture Critique and Monetization Analysis */}
-      <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-1.5 sm:gap-2 p-1 sm:p-1.5 rounded-xl border border-slate-200 dark:border-[rgba(244,244,245,0.08)] bg-white dark:bg-[#18181b]">
+      <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-1.5 sm:gap-2 p-1 sm:p-1.5 rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#18181b]">
         <button
           type="button"
           onClick={() => setSubTab('architecture')}
@@ -258,7 +258,7 @@ export function ReviewView({
             <span
               className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${
                 subTab === 'architecture'
-                  ? 'bg-white/20 dark:bg-[#121214]/15 text-current'
+                  ? 'bg-white/20 dark:bg-[#09090b]/15 text-current'
                   : 'bg-red-500/12 text-red-600 dark:text-red-400'
               }`}
             >
@@ -327,7 +327,7 @@ export function ReviewView({
                 className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${
                   subTab === 'monetization'
                     ? 'bg-white/25 text-white'
-                    : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                    : 'bg-amber-500/15 text-emerald-700 dark:text-[#00d294]'
                 }`}
               >
                 {openSteps} گام مانده
@@ -368,7 +368,7 @@ export function ReviewView({
       )}
 
       {auditLoading && (
-        <div className="rounded-xl border border-slate-300 dark:border-[rgba(244,244,245,0.1)] bg-white dark:bg-[#18181b] px-4 py-3 flex items-center gap-2.5 text-xs text-slate-700 dark:text-slate-300">
+        <div className="rounded-xl border border-slate-300 dark:border-white/[0.1] bg-white dark:bg-[#18181b] px-4 py-3 flex items-center gap-2.5 text-xs text-slate-700 dark:text-slate-300">
           <Loader2 className="w-4 h-4 animate-spin text-amber-500 shrink-0" />
           <span>
             در حال بررسی کامل کل ایده‌ها، کد واقعی، امنیت، سئو و درآمدزایی و امتیازدهی ستاره‌ای...
@@ -393,7 +393,7 @@ export function ReviewView({
       )}
 
       {reviewLoading && (
-        <div className="rounded-xl border border-amber-500/40 bg-amber-50/70 dark:bg-amber-500/[0.06] px-4 py-3 flex items-center gap-2.5 text-xs text-amber-800 dark:text-amber-300">
+        <div className="rounded-xl border border-amber-500/40 bg-emerald-50/70 dark:bg-[#00d294]/[0.06] px-4 py-3 flex items-center gap-2.5 text-xs text-amber-800 dark:text-amber-300">
           <Loader2 className="w-4 h-4 animate-spin shrink-0" />
           <span>
             در حال به‌روزرسانی نقد و بررسی با آخرین کلون
@@ -408,7 +408,7 @@ export function ReviewView({
       )}
 
       {!reviewLoading && isOutdated && (
-        <div className="rounded-xl border border-amber-500/40 bg-amber-50/80 dark:bg-amber-950/25 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="rounded-xl border border-amber-500/40 bg-emerald-50/80 dark:bg-amber-950/25 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-start gap-2 text-xs text-amber-800 dark:text-amber-200 leading-6">
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
             <span>
@@ -420,7 +420,7 @@ export function ReviewView({
           <button
             type="button"
             onClick={onRunReview}
-            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-[#121214] text-xs font-medium cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-amber-600 hover:bg-emerald-600 dark:bg-[#00d294] text-white dark:text-[#09090b] text-xs font-medium cursor-pointer whitespace-nowrap shrink-0"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             <span>به‌روزرسانی با آخرین کلون</span>
@@ -430,8 +430,8 @@ export function ReviewView({
 
       {/* Critique Section — shown BEFORE the issues list as requested */}
       {critique ? (
-        <section className="rounded-xl border border-slate-200 dark:border-[rgba(244,244,245,0.08)] bg-white dark:bg-[#18181b] p-4 sm:p-6 space-y-4 sm:space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2 pb-3 sm:pb-4 border-b border-slate-200 dark:border-[rgba(244,244,245,0.08)]">
+        <section className="rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#18181b] p-4 sm:p-6 space-y-4 sm:space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2 pb-3 sm:pb-4 border-b border-slate-200 dark:border-white/[0.08]">
             <div className="space-y-1">
               <div className="flex items-center gap-1.5">
                 <h2 className="text-[14px] sm:text-base font-semibold text-slate-900 dark:text-slate-100">
@@ -499,13 +499,13 @@ export function ReviewView({
             </div>
 
             <div className="space-y-2.5">
-              <h3 className="text-xs font-semibold text-amber-700 dark:text-amber-400">
+              <h3 className="text-xs font-semibold text-emerald-700 dark:text-[#00d294]">
                 نقاط ضعف و دلایل مشکل
               </h3>
               <ul className="space-y-2 text-sm text-slate-700 dark:text-slate-300 leading-7">
                 {(critique.weaknesses || []).map((w, idx) => (
                   <li key={idx} className="flex items-start gap-2">
-                    <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-1.5" />
+                    <AlertTriangle className="w-4 h-4 text-emerald-600 dark:text-[#00d294] shrink-0 mt-1.5" />
                     <span>{w}</span>
                   </li>
                 ))}
@@ -514,7 +514,7 @@ export function ReviewView({
           </div>
 
           {critique.architectureNotes && (
-            <div className="pt-4 border-t border-slate-200 dark:border-[rgba(244,244,245,0.08)] space-y-1.5">
+            <div className="pt-4 border-t border-slate-200 dark:border-white/[0.08] space-y-1.5">
               <h3 className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                 تحلیل ساختار کد و نحوه بهبود
               </h3>
@@ -525,8 +525,8 @@ export function ReviewView({
           )}
 
           {critique.nextPriority && (
-            <div className="rounded-lg bg-slate-50 dark:bg-[#121214] border border-slate-200 dark:border-[rgba(244,244,245,0.08)] px-4 py-3 text-sm text-slate-800 dark:text-slate-200 leading-7">
-              <span className="font-semibold text-amber-600 dark:text-amber-500">
+            <div className="rounded-lg bg-slate-50 dark:bg-[#09090b] border border-slate-200 dark:border-white/[0.08] px-4 py-3 text-sm text-slate-800 dark:text-slate-200 leading-7">
+              <span className="font-semibold text-emerald-600 dark:text-[#00d294]">
                 اولویت اول همین الان:{' '}
               </span>
               {critique.nextPriority}
@@ -540,7 +540,7 @@ export function ReviewView({
           )}
         </section>
       ) : (
-        <div className="rounded-xl border border-dashed border-slate-300 dark:border-[rgba(244,244,245,0.1)] py-9 sm:py-14 px-4 sm:px-6 text-center space-y-2">
+        <div className="rounded-xl border border-dashed border-slate-300 dark:border-white/[0.1] py-9 sm:py-14 px-4 sm:px-6 text-center space-y-2">
           <p className="text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300">
             هنوز نقد کامل کد روی این پروژه اجرا نشده است.
           </p>
@@ -560,7 +560,7 @@ export function ReviewView({
             <SectionHelpButton sectionId="review_issues" size="xs" />
           </div>
 
-          <div className="grid grid-cols-4 sm:inline-flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-[#121214] border border-slate-200/70 dark:border-[rgba(244,244,245,0.08)] w-full sm:w-auto sm:self-start">
+          <div className="grid grid-cols-4 sm:inline-flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-[#09090b] border border-slate-200/70 dark:border-white/[0.08] w-full sm:w-auto sm:self-start">
             {(
               [
                 { id: 'all', label: `همه (${counts.total})` },
@@ -586,7 +586,7 @@ export function ReviewView({
         </div>
 
         {filteredIssues.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-300 dark:border-[rgba(244,244,245,0.1)] py-8 sm:py-12 px-4 sm:px-6 text-center text-[12.5px] sm:text-sm text-slate-500 dark:text-slate-400">
+          <div className="rounded-xl border border-dashed border-slate-300 dark:border-white/[0.1] py-8 sm:py-12 px-4 sm:px-6 text-center text-[12.5px] sm:text-sm text-slate-500 dark:text-slate-400">
             ایرادی در این فیلتر ثبت نشده است.
           </div>
         ) : (
@@ -602,7 +602,7 @@ export function ReviewView({
                   className={`rounded-xl border transition-colors ${
                     isResolved
                       ? 'border-emerald-500/30 bg-emerald-50/40 dark:bg-emerald-950/10'
-                      : 'border-slate-200 dark:border-[rgba(244,244,245,0.08)] bg-white dark:bg-[#18181b]'
+                      : 'border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#18181b]'
                   }`}
                 >
                   <div className="flex items-start gap-3 p-4">
@@ -613,7 +613,7 @@ export function ReviewView({
                       className={`mt-0.5 w-6 h-6 rounded-md flex items-center justify-center border transition-colors cursor-pointer shrink-0 ${
                         isResolved
                           ? 'bg-emerald-600 border-emerald-600 text-white'
-                          : 'border-slate-300 dark:border-slate-600 hover:border-amber-500 text-transparent'
+                          : 'border-slate-300 dark:border-slate-600 hover:border-[#00d294] text-transparent'
                       }`}
                     >
                       <Check className="w-4 h-4" />
@@ -671,7 +671,7 @@ export function ReviewView({
                         type="button"
                         onClick={() => onOpenIssueChat(issue)}
                         title="گفتگو درباره این ایراد با AI"
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[34px] rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.1)] text-xs text-slate-700 dark:text-slate-200 hover:border-amber-500/60 hover:text-amber-600 dark:hover:text-amber-400 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[34px] rounded-lg border border-slate-200 dark:border-white/[0.1] text-xs text-slate-700 dark:text-slate-200 hover:border-[#00d294]/60 hover:text-emerald-600 dark:hover:text-[#00d294] transition-colors cursor-pointer whitespace-nowrap shrink-0"
                       >
                         <MessageSquare className="w-3.5 h-3.5" />
                         <span className="hidden md:inline">گفتگو</span>
@@ -692,7 +692,7 @@ export function ReviewView({
                   </div>
 
                   {isExpanded && (
-                    <div className="px-4 pb-4 pt-3 border-t border-slate-200/80 dark:border-[rgba(244,244,245,0.08)] space-y-4">
+                    <div className="px-4 pb-4 pt-3 border-t border-slate-200/80 dark:border-white/[0.08] space-y-4">
                       <div className="space-y-1.5">
                         <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                           راه‌حل پیشنهادی
@@ -723,7 +723,7 @@ export function ReviewView({
                         </pre>
                       </div>
 
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-200/70 dark:border-[rgba(244,244,245,0.06)]">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-200/70 dark:border-white/[0.06]">
                         <div className="flex items-center gap-2 min-w-0">
                           <GitCommitHorizontal className="w-4 h-4 text-slate-400 shrink-0" />
                           <code

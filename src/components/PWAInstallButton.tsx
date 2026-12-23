@@ -33,7 +33,7 @@ export function PWAInstallButton({ variant = 'header' }: PWAInstallButtonProps) 
               setShowGuide(true);
             }
           }}
-          className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-[#121214] font-semibold text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 dark:bg-[#00d294] hover:opacity-90 text-white dark:text-[#09090b] font-semibold text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0"
         >
           <Download className="w-3.5 h-3.5 shrink-0" />
           <span>{isInstallable ? 'نصب اپلیکیشن MasirSaz' : 'راهنمای نصب روی دستگاه'}</span>
@@ -64,7 +64,7 @@ export function PWAInstallButton({ variant = 'header' }: PWAInstallButtonProps) 
         <button
           type="button"
           onClick={handleClick}
-          className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-xs font-medium text-[#121214] font-semibold transition-colors cursor-pointer"
+          className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-emerald-600 dark:bg-[#00d294] hover:opacity-90 text-xs font-medium text-white dark:text-[#09090b] font-semibold transition-colors cursor-pointer"
         >
           <Download className="w-3.5 h-3.5 shrink-0" />
           <span>نصب اپلیکیشن</span>
@@ -83,7 +83,7 @@ export function PWAInstallButton({ variant = 'header' }: PWAInstallButtonProps) 
         onClick={handleClick}
         aria-label="نصب اپلیکیشن MasirSaz"
         title="نصب MasirSaz روی گوشی یا دسکتاپ"
-        className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg border border-amber-200 dark:border-amber-500/25 bg-amber-50/80 dark:bg-amber-500/10 hover:bg-amber-100/80 dark:hover:bg-amber-500/15 text-amber-700 dark:text-amber-400 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0"
+        className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg border border-emerald-200 dark:border-[#00d294]/25 bg-emerald-50/80 dark:bg-[#00d294]/10 hover:bg-emerald-100/80 dark:hover:bg-[#00d294]/15 text-emerald-700 dark:text-[#00d294] text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0"
       >
         <Download className="w-3.5 h-3.5 shrink-0" />
         <span className="hidden md:inline">نصب اپ</span>
@@ -114,10 +114,10 @@ function InstallGuideModal({
         onClick={onClose}
         aria-hidden="true"
       />
-      <div className="relative z-10 w-full max-w-sm rounded-2xl border border-slate-200 dark:border-[rgba(244,244,245,0.1)] bg-white dark:bg-[#18181b] p-5 sm:p-6 shadow-2xl space-y-4">
+      <div className="relative z-10 w-full max-w-sm rounded-2xl border border-slate-200 dark:border-white/[0.1] bg-white dark:bg-[#18181b] p-5 sm:p-6 shadow-2xl space-y-4">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-500 flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-[#00d294]/10 text-emerald-600 dark:text-[#00d294] flex items-center justify-center shrink-0">
               <Smartphone className="w-4 h-4" />
             </div>
             <div>

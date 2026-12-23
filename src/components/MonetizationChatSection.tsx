@@ -129,9 +129,9 @@ export function MonetizationChatSection({
   return (
     <section
       id="monetization-chat-section"
-      className="rounded-2xl border border-slate-200 dark:border-[rgba(244,244,245,0.08)] bg-white dark:bg-[#18181b] overflow-hidden"
+      className="rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#18181b] overflow-hidden"
     >
-      <div className="px-5 py-4 border-b border-slate-200 dark:border-[rgba(244,244,245,0.08)] flex flex-wrap items-center justify-between gap-3 bg-slate-50/60 dark:bg-[#121214]/40">
+      <div className="px-5 py-4 border-b border-slate-200 dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-3 bg-slate-50/60 dark:bg-[#09090b]/40">
         <div className="flex items-center gap-2.5 min-w-0">
           <MessageSquare className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
           <div className="min-w-0">
@@ -168,7 +168,7 @@ export function MonetizationChatSection({
                 type="button"
                 disabled={loading}
                 onClick={() => void sendMessage(q)}
-                className="text-right rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.08)] bg-slate-50/70 dark:bg-[#121214]/40 hover:border-emerald-400 dark:hover:border-emerald-700 px-3.5 py-2.5 text-xs text-slate-700 dark:text-slate-300 transition-colors cursor-pointer leading-6"
+                className="text-right rounded-lg border border-slate-200 dark:border-white/[0.08] bg-slate-50/70 dark:bg-[#09090b]/40 hover:border-emerald-400 dark:hover:border-emerald-700 px-3.5 py-2.5 text-xs text-slate-700 dark:text-slate-300 transition-colors cursor-pointer leading-6"
               >
                 {q}
               </button>
@@ -187,7 +187,7 @@ export function MonetizationChatSection({
                     className={`max-w-[92%] sm:max-w-[82%] rounded-2xl px-4 py-3 space-y-2 text-sm leading-7 ${
                       isUser
                         ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900'
-                        : 'bg-slate-100 dark:bg-[#121214] text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-[rgba(244,244,245,0.08)]'
+                        : 'bg-slate-100 dark:bg-[#09090b] text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-white/[0.08]'
                     }`}
                   >
                     {m.attachments && m.attachments.length > 0 && (
@@ -200,7 +200,7 @@ export function MonetizationChatSection({
             })}
             {loading && (
               <div className="flex justify-end">
-                <div className="rounded-2xl px-4 py-3 bg-slate-100 dark:bg-[#121214] border border-slate-200 dark:border-[rgba(244,244,245,0.08)] text-xs text-slate-500 flex items-center gap-2">
+                <div className="rounded-2xl px-4 py-3 bg-slate-100 dark:bg-[#09090b] border border-slate-200 dark:border-white/[0.08] text-xs text-slate-500 flex items-center gap-2">
                   <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-500" />
                   <span>در حال بررسی کد، ایده‌ها و استراتژی درآمدزایی...</span>
                 </div>
@@ -216,7 +216,7 @@ export function MonetizationChatSection({
           </div>
         )}
 
-        <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-[rgba(244,244,245,0.08)]">
+        <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-white/[0.08]">
           {focusTopic && (
             <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-emerald-500/12 border border-emerald-500/30 text-[11px] font-medium text-emerald-700 dark:text-emerald-300 max-w-full">
               <span className="truncate">تمرکز گفتگو: {focusTopic}</span>
@@ -262,7 +262,7 @@ export function MonetizationChatSection({
                   ? `سؤالت درباره «${focusTopic}» را بنویس...`
                   : 'سؤالت درباره درآمدزایی، قیمت‌گذاری، ریسک ایده‌ها یا مشتری اولیه را بنویس...'
               }
-              className="flex-1 rounded-xl border border-slate-200 dark:border-[rgba(244,244,245,0.1)] bg-slate-50 dark:bg-[#121214] px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 resize-none leading-6"
+              className="flex-1 rounded-xl border border-slate-200 dark:border-white/[0.1] bg-slate-50 dark:bg-[#09090b] px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 resize-none leading-6"
             />
             <button
               type="button"

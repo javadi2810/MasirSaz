@@ -55,8 +55,8 @@ const STYLE_PRESETS = [
 
 const SEVERITY_LABEL: Record<PriorityLevel, { label: string; className: string }> = {
   critical: { label: 'بحرانی', className: 'text-red-600 dark:text-red-400' },
-  high: { label: 'بالا', className: 'text-amber-700 dark:text-amber-400' },
-  medium: { label: 'متوسط', className: 'text-amber-600 dark:text-amber-500' },
+  high: { label: 'بالا', className: 'text-emerald-700 dark:text-[#00d294]' },
+  medium: { label: 'متوسط', className: 'text-emerald-600 dark:text-[#00d294]' },
   low: { label: 'کم', className: 'text-slate-500 dark:text-slate-400' },
 };
 
@@ -320,8 +320,8 @@ export function DesignStudioView({
 
   if (!project.repoId) {
     return (
-      <div className="max-w-2xl rounded-2xl border border-slate-200 dark:border-[rgba(244,244,245,0.08)] bg-white dark:bg-[#18181b] p-5 sm:p-8 text-center space-y-3.5 sm:space-y-4">
-        <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-500 flex items-center justify-center mx-auto">
+      <div className="max-w-2xl rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#18181b] p-5 sm:p-8 text-center space-y-3.5 sm:space-y-4">
+        <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-emerald-50 dark:bg-[#00d294]/10 text-emerald-600 dark:text-[#00d294] flex items-center justify-center mx-auto">
           <Palette className="w-5 h-5 sm:w-6 sm:h-6" />
         </div>
         <div className="space-y-1.5">
@@ -335,7 +335,7 @@ export function DesignStudioView({
         <button
           type="button"
           onClick={onGoToRepo}
-          className="inline-flex items-center gap-2 px-4 sm:px-5 py-2 sm:py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-[#121214] font-semibold text-[12.5px] sm:text-sm font-medium cursor-pointer"
+          className="inline-flex items-center gap-2 px-4 sm:px-5 py-2 sm:py-2.5 rounded-lg bg-emerald-600 dark:bg-[#00d294] hover:opacity-90 text-white dark:text-[#09090b] font-semibold text-[12.5px] sm:text-sm font-medium cursor-pointer"
         >
           <FolderGit2 className="w-4 h-4" />
           <span>رفتن به بخش ریپازیتوری</span>
@@ -381,11 +381,11 @@ export function DesignStudioView({
 
       {/* Summary of AI-edited files ready to download individually and replace */}
       {editedDrafts.length > 0 && (
-        <section className="rounded-xl border border-amber-200 dark:border-amber-500/25 bg-amber-50/60 dark:bg-amber-500/[0.05] p-4 sm:p-5 space-y-3">
+        <section className="rounded-xl border border-emerald-200 dark:border-[#00d294]/25 bg-emerald-50/60 dark:bg-[#00d294]/[0.05] p-4 sm:p-5 space-y-3">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="space-y-1">
               <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-slate-50">
-                <GitCompareArrows className="w-4 h-4 text-amber-600 dark:text-amber-500" />
+                <GitCompareArrows className="w-4 h-4 text-emerald-600 dark:text-[#00d294]" />
                 <span>فایل‌های ویرایش‌شده ({editedDrafts.length} فایل آماده جایگزینی)</span>
               </div>
               <p className="text-xs text-slate-600 dark:text-slate-300 leading-6">
@@ -402,7 +402,7 @@ export function DesignStudioView({
               return (
                 <div
                   key={draft.filePath}
-                  className="rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.08)] bg-white dark:bg-[#18181b] p-3 space-y-2"
+                  className="rounded-lg border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#18181b] p-3 space-y-2"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <button
@@ -416,7 +416,7 @@ export function DesignStudioView({
                     >
                       <code
                         dir="ltr"
-                        className="block text-[11px] font-mono font-semibold text-amber-700 dark:text-amber-400 group-hover:underline truncate"
+                        className="block text-[11px] font-mono font-semibold text-emerald-700 dark:text-[#00d294] group-hover:underline truncate"
                       >
                         {draft.filePath}
                       </code>
@@ -453,7 +453,7 @@ export function DesignStudioView({
                       onClick={() =>
                         draft.updatedCode && downloadFileContent(draft.filePath, draft.updatedCode)
                       }
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-200 dark:border-[rgba(244,244,245,0.1)] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/[0.06] text-[11px] font-medium cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-200 dark:border-white/[0.1] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/[0.06] text-[11px] font-medium cursor-pointer"
                     >
                       <Download className="w-3 h-3" />
                       <span>دانلود این فایل</span>
@@ -480,15 +480,15 @@ export function DesignStudioView({
       {/* Master-Detail Studio */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Component / Page list */}
-        <aside className="lg:col-span-4 rounded-xl border border-slate-200 dark:border-[rgba(244,244,245,0.08)] bg-white dark:bg-[#18181b] overflow-hidden">
-          <div className="p-3.5 border-b border-slate-200 dark:border-[rgba(244,244,245,0.08)] space-y-3">
+        <aside className="lg:col-span-4 rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#18181b] overflow-hidden">
+          <div className="p-3.5 border-b border-slate-200 dark:border-white/[0.08] space-y-3">
             <div className="relative">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2" />
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="جستجوی کامپوننت یا صفحه..."
-                className="w-full rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.1)] bg-slate-50 dark:bg-[#121214] pr-9 pl-3 py-2 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                className="w-full rounded-lg border border-slate-200 dark:border-white/[0.1] bg-slate-50 dark:bg-[#09090b] pr-9 pl-3 py-2 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00d294]"
               />
             </div>
 
@@ -537,7 +537,7 @@ export function DesignStudioView({
                   emptyLabel="فایل صفحه یا کامپوننتی با این فیلتر پیدا نشد."
                 />
                 {nestedTreeFiles.length > 0 && (
-                  <div className="px-3 py-2 border-t border-slate-100 dark:border-[rgba(244,244,245,0.08)] flex items-center gap-3 text-[10px] text-slate-500 dark:text-slate-400">
+                  <div className="px-3 py-2 border-t border-slate-100 dark:border-white/[0.08] flex items-center gap-3 text-[10px] text-slate-500 dark:text-slate-400">
                     <span className="inline-flex items-center gap-1.5">
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
                       بررسی‌شده
@@ -556,14 +556,14 @@ export function DesignStudioView({
         {/* Active Component Workspace */}
         <section className="lg:col-span-8 space-y-5 min-w-0">
           {!selectedPath ? (
-            <div className="rounded-xl border border-dashed border-slate-300 dark:border-[rgba(244,244,245,0.1)] p-10 text-center text-sm text-slate-500">
+            <div className="rounded-xl border border-dashed border-slate-300 dark:border-white/[0.1] p-10 text-center text-sm text-slate-500">
               یک صفحه، کامپوننت یا فایل استایل از ستون کناری انتخاب کنید.
             </div>
           ) : (
             <>
               {/* Control Card */}
-              <div className="rounded-xl border border-slate-200 dark:border-[rgba(244,244,245,0.08)] bg-white dark:bg-[#18181b] p-5 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-[rgba(244,244,245,0.08)]">
+              <div className="rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#18181b] p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-white/[0.08]">
                   <div className="min-w-0">
                     <div className="text-xs text-slate-500 dark:text-slate-400">فایل انتخاب‌شده</div>
                     <div
@@ -582,7 +582,7 @@ export function DesignStudioView({
                     <button
                       type="button"
                       onClick={() => setShowOriginal((v) => !v)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.1)] text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/[0.06] cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-white/[0.1] text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/[0.06] cursor-pointer"
                     >
                       <Code2 className="w-3.5 h-3.5" />
                       <span>{showOriginal ? 'بستن کد فعلی' : 'مشاهده کد فعلی'}</span>
@@ -608,7 +608,7 @@ export function DesignStudioView({
                     onChange={(e) => setCustomRequest(e.target.value)}
                     rows={3}
                     placeholder="مثلاً: این بخش را مینیمال‌تر و مدرن‌تر کن، فاصله کارت‌ها بیشتر شود، دکمه‌ها در موبایل نشکنند و کنتراست دارک‌مود بهتر شود..."
-                    className="w-full resize-none rounded-xl border border-slate-200 dark:border-[rgba(244,244,245,0.1)] bg-slate-50 dark:bg-[#121214] px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    className="w-full resize-none rounded-xl border border-slate-200 dark:border-white/[0.1] bg-slate-50 dark:bg-[#09090b] px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00d294]"
                   />
                   <div className="flex flex-wrap gap-1.5">
                     {STYLE_PRESETS.map((preset) => (
@@ -616,7 +616,7 @@ export function DesignStudioView({
                         key={preset}
                         type="button"
                         onClick={() => setCustomRequest(preset)}
-                        className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.1)] bg-slate-50 dark:bg-[#121214] text-[11px] text-slate-600 dark:text-slate-300 hover:border-amber-500/60 transition-colors cursor-pointer"
+                        className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-white/[0.1] bg-slate-50 dark:bg-[#09090b] text-[11px] text-slate-600 dark:text-slate-300 hover:border-[#00d294]/60 transition-colors cursor-pointer"
                       >
                         {preset}
                       </button>
@@ -649,7 +649,7 @@ export function DesignStudioView({
                     type="button"
                     disabled={Boolean(runningMode)}
                     onClick={() => void handleRun('restyle')}
-                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-[#121214] font-semibold text-xs font-medium cursor-pointer"
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-emerald-600 dark:bg-[#00d294] hover:opacity-90 disabled:opacity-50 text-white dark:text-[#09090b] font-semibold text-xs font-medium cursor-pointer"
                   >
                     {runningMode === 'restyle' ? (
                       <Loader2 className="w-4 h-4 animate-spin" />
@@ -663,8 +663,8 @@ export function DesignStudioView({
 
               {/* Results Card */}
               {activeReview && (
-                <div className="rounded-xl border border-slate-200 dark:border-[rgba(244,244,245,0.08)] bg-white dark:bg-[#18181b] overflow-hidden">
-                  <div className="px-5 py-3.5 border-b border-slate-200 dark:border-[rgba(244,244,245,0.08)] flex flex-wrap items-center justify-between gap-3 bg-slate-50/60 dark:bg-[#121214]/40">
+                <div className="rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#18181b] overflow-hidden">
+                  <div className="px-5 py-3.5 border-b border-slate-200 dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-3 bg-slate-50/60 dark:bg-[#09090b]/40">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       {(
                         [
@@ -690,7 +690,7 @@ export function DesignStudioView({
                       ))}
                     </div>
 
-                    <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-600 dark:text-amber-400 tabular-nums">
+                    <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-[#00d294] tabular-nums">
                       <Star className="w-3.5 h-3.5 fill-current" />
                       <span>{activeReview.score} از ۵</span>
                     </div>
@@ -700,8 +700,8 @@ export function DesignStudioView({
                     {resultTab === 'critique' && (
                       <div className="space-y-5">
                         {activeReview.changeExplanation && (
-                          <div className="rounded-xl border border-amber-500/30 bg-amber-50/70 dark:bg-amber-500/[0.06] p-4 space-y-1">
-                            <div className="text-xs font-semibold text-amber-700 dark:text-amber-400 flex items-center gap-1.5">
+                          <div className="rounded-xl border border-amber-500/30 bg-emerald-50/70 dark:bg-[#00d294]/[0.06] p-4 space-y-1">
+                            <div className="text-xs font-semibold text-emerald-700 dark:text-[#00d294] flex items-center gap-1.5">
                               <Sparkles className="w-3.5 h-3.5" />
                               <span>خلاصه تغییرات اعمال‌شده در پیش‌نویس</span>
                             </div>
@@ -739,7 +739,7 @@ export function DesignStudioView({
                                 return (
                                   <div
                                     key={`${iss.area}-${idx}`}
-                                    className="rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.08)] bg-slate-50/70 dark:bg-white/[0.03] p-3.5 space-y-1.5"
+                                    className="rounded-lg border border-slate-200 dark:border-white/[0.08] bg-slate-50/70 dark:bg-white/[0.03] p-3.5 space-y-1.5"
                                   >
                                     <div className="flex items-center justify-between gap-2 text-xs">
                                       <span className="font-semibold text-slate-900 dark:text-slate-100">
@@ -752,7 +752,7 @@ export function DesignStudioView({
                                     <p className="text-xs leading-6 text-slate-700 dark:text-slate-300">
                                       {iss.problem}
                                     </p>
-                                    <p className="text-xs leading-6 text-amber-700 dark:text-amber-400">
+                                    <p className="text-xs leading-6 text-emerald-700 dark:text-[#00d294]">
                                       پیشنهاد: {iss.suggestion}
                                     </p>
                                   </div>
@@ -789,7 +789,7 @@ export function DesignStudioView({
                           {activeReview.prompt}
                         </pre>
 
-                        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-200 dark:border-[rgba(244,244,245,0.08)]">
+                        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-200 dark:border-white/[0.08]">
                           <code dir="ltr" className="text-xs font-mono text-slate-700 dark:text-slate-300">
                             {activeReview.commitMessage}
                           </code>
@@ -800,14 +800,14 @@ export function DesignStudioView({
 
                     {resultTab === 'code' && activeReview.updatedCode && (
                       <div className="space-y-4">
-                        <div className="rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.08)] bg-slate-50/70 dark:bg-white/[0.03] p-3 flex flex-wrap items-center justify-between gap-2">
+                        <div className="rounded-lg border border-slate-200 dark:border-white/[0.08] bg-slate-50/70 dark:bg-white/[0.03] p-3 flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2 min-w-0 text-xs">
                             <span className="text-slate-500 dark:text-slate-400 shrink-0">
                               فقط این فایل را جایگزین کنید:
                             </span>
                             <code
                               dir="ltr"
-                              className="font-mono font-semibold text-amber-700 dark:text-amber-400 truncate"
+                              className="font-mono font-semibold text-emerald-700 dark:text-[#00d294] truncate"
                             >
                               {selectedPath}
                             </code>
@@ -826,7 +826,7 @@ export function DesignStudioView({
                         </div>
 
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="inline-flex items-center gap-1 rounded-lg bg-slate-100 dark:bg-[#121214] p-1">
+                          <div className="inline-flex items-center gap-1 rounded-lg bg-slate-100 dark:bg-[#09090b] p-1">
                             {(
                               [
                                 { id: 'diff', label: 'تغییرات (Diff)' },
@@ -853,7 +853,7 @@ export function DesignStudioView({
                             <button
                               type="button"
                               onClick={handleDownloadUpdatedFile}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.1)] text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/[0.06] cursor-pointer"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-white/[0.1] text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/[0.06] cursor-pointer"
                             >
                               <Download className="w-3.5 h-3.5" />
                               <span>دانلود فقط همین فایل</span>
@@ -869,7 +869,7 @@ export function DesignStudioView({
                         {codeViewMode === 'diff' ? (
                           activeDiff ? (
                             activeDiff.compact.length === 0 ? (
-                              <div className="rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.08)] p-4 text-xs text-slate-500 dark:text-slate-400 text-center">
+                              <div className="rounded-lg border border-slate-200 dark:border-white/[0.08] p-4 text-xs text-slate-500 dark:text-slate-400 text-center">
                                 هیچ تفاوت خطی بین کد فعلی و پیش‌نویس جدید دیده نشد.
                               </div>
                             ) : (
@@ -920,7 +920,7 @@ export function DesignStudioView({
                               </div>
                             )
                           ) : (
-                            <div className="rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.08)] p-4 text-xs text-slate-500 dark:text-slate-400 text-center">
+                            <div className="rounded-lg border border-slate-200 dark:border-white/[0.08] p-4 text-xs text-slate-500 dark:text-slate-400 text-center">
                               در حال بارگذاری کد فعلی برای نمایش تغییرات...
                             </div>
                           )
@@ -956,7 +956,7 @@ export function DesignStudioView({
                           </pre>
                         )}
 
-                        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-200 dark:border-[rgba(244,244,245,0.08)]">
+                        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-200 dark:border-white/[0.08]">
                           <code dir="ltr" className="text-xs font-mono text-slate-700 dark:text-slate-300">
                             {activeReview.commitMessage}
                           </code>

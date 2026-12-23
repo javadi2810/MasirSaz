@@ -23,7 +23,7 @@ export const viewport: Viewport = {
   viewportFit: 'cover',
   themeColor: [
     { media: '(prefers-color-scheme: light)', color: '#FAFAFA' },
-    { media: '(prefers-color-scheme: dark)', color: '#121214' },
+    { media: '(prefers-color-scheme: dark)', color: '#09090B' },
   ],
 };
 
@@ -68,7 +68,7 @@ export default function RootLayout({
       className={`dark ${vazirmatn.variable} ${jetbrainsMono.variable}`}
       suppressHydrationWarning
     >
-      <body className="bg-zinc-50 text-zinc-900 dark:bg-[#121214] dark:text-[#f4f4f5] antialiased selection:bg-amber-500 selection:text-[#121214]">
+      <body className="bg-zinc-50 text-zinc-950 dark:bg-[#09090b] dark:text-[#f4f4f5] antialiased selection:bg-[#00d294] selection:text-[#09090b]">
         {children}
         <PWARegister />
         <OfflineIndicator />

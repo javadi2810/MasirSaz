@@ -1,4 +1,4 @@
-const CACHE_NAME = 'masirsaz-pwa-v13';
+const CACHE_NAME = 'masirsaz-pwa-v15';
 const APP_SHELL = [
   '/',
   '/manifest.webmanifest',

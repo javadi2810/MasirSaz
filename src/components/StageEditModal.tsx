@@ -94,7 +94,7 @@ export function StageEditModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-[2px]">
       <div className="absolute inset-0" onClick={onClose} aria-hidden="true" />
-      <div className="relative z-10 w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-xl bg-white dark:bg-[#18181b] border border-slate-200 dark:border-[rgba(244,244,245,0.08)] p-6 space-y-5">
+      <div className="relative z-10 w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-xl bg-white dark:bg-[#18181b] border border-slate-200 dark:border-white/[0.08] p-6 space-y-5">
         <div className="flex items-start justify-between gap-4">
           <div>
             <div className="text-xs text-slate-500 dark:text-slate-400">{phaseTitle}</div>
@@ -122,7 +122,7 @@ export function StageEditModal({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="مثلاً: قفل کردن مسیرهای API"
-              className="w-full rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.1)] bg-slate-50 dark:bg-[#121214] px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-amber-500"
+              className="w-full rounded-lg border border-slate-200 dark:border-white/[0.1] bg-slate-50 dark:bg-[#09090b] px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#00d294]"
             />
           </div>
 
@@ -135,7 +135,7 @@ export function StageEditModal({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="این مرحله دقیقاً چه مشکلی را حل می‌کند؟"
-              className="w-full rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.1)] bg-slate-50 dark:bg-[#121214] px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-amber-500"
+              className="w-full rounded-lg border border-slate-200 dark:border-white/[0.1] bg-slate-50 dark:bg-[#09090b] px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#00d294]"
             />
           </div>
 
@@ -150,7 +150,7 @@ export function StageEditModal({
                 value={targetFilesText}
                 onChange={(e) => setTargetFilesText(e.target.value)}
                 placeholder="src/app/api/..."
-                className="w-full rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.1)] bg-slate-50 dark:bg-[#121214] px-3.5 py-2 text-xs font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                className="w-full rounded-lg border border-slate-200 dark:border-white/[0.1] bg-slate-50 dark:bg-[#09090b] px-3.5 py-2 text-xs font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#00d294]"
               />
             </div>
             <div className="space-y-1.5">
@@ -162,7 +162,7 @@ export function StageEditModal({
                 value={commitMessage}
                 onChange={(e) => setCommitMessage(e.target.value)}
                 placeholder="fix: lock api routes"
-                className="w-full rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.1)] bg-slate-50 dark:bg-[#121214] px-3.5 py-2.5 text-xs font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                className="w-full rounded-lg border border-slate-200 dark:border-white/[0.1] bg-slate-50 dark:bg-[#09090b] px-3.5 py-2.5 text-xs font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#00d294]"
               />
             </div>
           </div>
@@ -176,7 +176,7 @@ export function StageEditModal({
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
               placeholder="پرامپت دقیق و کامل برای هوش مصنوعی کدنویس..."
-              className="w-full rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.1)] bg-slate-50 dark:bg-[#121214] px-3.5 py-2.5 text-xs font-mono leading-6 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-amber-500"
+              className="w-full rounded-lg border border-slate-200 dark:border-white/[0.1] bg-slate-50 dark:bg-[#09090b] px-3.5 py-2.5 text-xs font-mono leading-6 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#00d294]"
             />
           </div>
 
@@ -185,7 +185,7 @@ export function StageEditModal({
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
                 مربوط به کدام ایده‌ها؟
               </label>
-              <div className="max-h-36 overflow-y-auto rounded-lg border border-slate-200 dark:border-[rgba(244,244,245,0.1)] bg-slate-50 dark:bg-[#121214] p-2.5 space-y-1.5">
+              <div className="max-h-36 overflow-y-auto rounded-lg border border-slate-200 dark:border-white/[0.1] bg-slate-50 dark:bg-[#09090b] p-2.5 space-y-1.5">
                 {sortedIdeas.map((idea) => {
                   const checked = selectedIdeaIds.includes(idea.id);
                   return (
@@ -197,9 +197,9 @@ export function StageEditModal({
                         type="checkbox"
                         checked={checked}
                         onChange={() => toggleIdea(idea.id)}
-                        className="rounded border-slate-300 dark:border-slate-600 text-amber-600 focus:ring-amber-500"
+                        className="rounded border-slate-300 dark:border-slate-600 text-emerald-600 focus:ring-[#00d294]"
                       />
-                      <span dir="ltr" className="font-mono font-semibold text-amber-600 dark:text-amber-500 shrink-0">
+                      <span dir="ltr" className="font-mono font-semibold text-emerald-600 dark:text-[#00d294] shrink-0">
                         #{idea.number}
                       </span>
                       <span className="truncate">{idea.title}</span>
@@ -220,7 +220,7 @@ export function StageEditModal({
             </button>
             <button
               type="submit"
-              className="px-5 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-[#121214] font-semibold text-sm font-medium cursor-pointer"
+              className="px-5 py-2 rounded-lg bg-emerald-600 dark:bg-[#00d294] hover:opacity-90 text-white dark:text-[#09090b] font-semibold text-sm font-medium cursor-pointer"
             >
               ذخیره
             </button>

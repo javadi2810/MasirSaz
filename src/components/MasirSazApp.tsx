@@ -206,6 +206,7 @@ export function MasirSazApp() {
   const [linkingIdeaIds, setLinkingIdeaIds] = useState<Record<string, boolean>>({});
   const [generatingRoadmapIds, setGeneratingRoadmapIds] = useState<Record<string, boolean>>({});
   const [sidebarRepoSearch, setSidebarRepoSearch] = useState('');
+  const [projectSwitcherOpen, setProjectSwitcherOpen] = useState(false);
   const [openSidebarMenuId, setOpenSidebarMenuId] = useState<string | null>(null);
   const [repoBarExpanded, setRepoBarExpanded] = useState(false);
   const [pendingAutoClone, setPendingAutoClone] = useState<{
@@ -432,6 +433,8 @@ export function MasirSazApp() {
             const isEmpty =
               !p.repoId &&
               !p.repoUrl &&
+              !p.mainGoal?.trim() &&
+              !(p.goals?.length) &&
               !p.ideas.trim() &&
               (p.ideaItems?.length || 0) === 0 &&
               p.roadmap.phases.length === 0 &&
@@ -514,6 +517,7 @@ export function MasirSazApp() {
   const handleSelectProject = useCallback(
     (project: ProjectData) => {
       setActiveProjectId(project.id);
+      setProjectSwitcherOpen(false);
       setMobileMenuOpen(false);
       // Clear transient UI overlays/filters belonging to the previous repository
       setRefineTarget(null);
@@ -531,6 +535,43 @@ export function MasirSazApp() {
     },
     []
   );
+
+  // Keep the active/selected repository vertically centered (and first/last fully visible) inside My Projects scroll containers
+  useEffect(() => {
+    const centerActiveProject = () => {
+      const lists = document.querySelectorAll<HTMLElement>('[data-sidebar-projects-list="true"]');
+      lists.forEach((container) => {
+        const activeRow = container.querySelector<HTMLElement>('[data-active-project="true"]');
+        if (!activeRow || container.clientHeight === 0) return;
+
+        if (activeRow === container.firstElementChild) {
+          container.scrollTo({ top: 0, behavior: 'smooth' });
+          return;
+        }
+        if (activeRow === container.lastElementChild) {
+          container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
+          return;
+        }
+
+        const containerRect = container.getBoundingClientRect();
+        const rowRect = activeRow.getBoundingClientRect();
+        const targetScrollTop =
+          container.scrollTop +
+          (rowRect.top - containerRect.top) -
+          (container.clientHeight - rowRect.height) / 2;
+        container.scrollTo({
+          top: Math.max(0, targetScrollTop),
+          behavior: 'smooth',
+        });
+      });
+    };
+    const raf = window.requestAnimationFrame(centerActiveProject);
+    const timer = window.setTimeout(centerActiveProject, 90);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
+    };
+  }, [activeProjectId, mobileMenuOpen, projectSwitcherOpen, projects.length, hydrated]);
 
   const handleToggleStageDone = (phaseId: string, stageId: string) => {
     updateActiveProject((p) => ({
@@ -1403,7 +1444,8 @@ export function MasirSazApp() {
   const handleRepoSynced = (
     repo: RepoSummary,
     url: string,
-    sourceProjectId?: string
+    sourceProjectId?: string,
+    options?: { allowAttachToOrigin?: boolean }
   ) => {
     const nextCommit = repo.commits?.[0]?.hash || '';
     const originProject =
@@ -1461,8 +1503,16 @@ export function MasirSazApp() {
       return;
     }
 
-    // 2. If originProject already belongs to a DIFFERENT repo, create a dedicated new project for the new repo
-    if (originProject.repoId && originProject.repoId !== repo.id) {
+    // 2. If originProject belongs to a DIFFERENT repo, or is a standalone/empty project
+    //    when cloning manually (not auto-clone/pull for this project), create a dedicated project.
+    const samePendingUrl =
+      Boolean(originProject.repoUrl) &&
+      originProject.repoUrl.toLowerCase() === url.toLowerCase();
+    const shouldCreateSeparateProject =
+      Boolean(originProject.repoId && originProject.repoId !== repo.id) ||
+      (!originProject.repoId && !options?.allowAttachToOrigin && !samePendingUrl);
+
+    if (shouldCreateSeparateProject) {
       const now = new Date().toISOString();
       const newProject: ProjectData = {
         id: makeId('proj'),
@@ -1586,7 +1636,9 @@ export function MasirSazApp() {
       } else {
         res = await cloneRepoApi(targetProject.repoUrl, aiSettingsRef.current);
       }
-      handleRepoSynced(res.repo, res.repo.url, targetProjectId);
+      handleRepoSynced(res.repo, res.repo.url, targetProjectId, {
+        allowAttachToOrigin: true,
+      });
       setRepoSyncStatuses((prev) => ({
         ...prev,
         [res.repo.id]: {
@@ -1754,15 +1806,31 @@ export function MasirSazApp() {
 
   const activeNavLabel = NAV_ITEMS.find((n) => n.id === activeTab)?.label || '';
 
+  const anyRepoNeedsPull = projects.some(
+    (p) => Boolean(p.repoId && repoSyncStatuses[p.repoId]?.state === 'needs_pull')
+  );
+  const activeProjectSyncInfo = activeProject.repoId
+    ? repoSyncStatuses[activeProject.repoId]
+    : undefined;
+  const activeProjectRepoLabel = activeProject.repoMeta
+    ? `${activeProject.repoMeta.owner}/${activeProject.repoMeta.repo}`
+    : '';
+  const filteredSidebarProjects = projects.filter((p) => {
+    const q = sidebarRepoSearch.trim().toLowerCase();
+    if (!q) return true;
+    const repoLabel = p.repoMeta ? `${p.repoMeta.owner}/${p.repoMeta.repo}` : '';
+    return p.name.toLowerCase().includes(q) || repoLabel.toLowerCase().includes(q);
+  });
+
   const sidebarContent = (
     <div className="flex flex-col h-full bg-white dark:bg-[#18181b] border-l border-zinc-200 dark:border-white/[0.08]">
       {/* Brand */}
-      <div className="h-[70px] px-6 flex items-center justify-between border-b border-zinc-200 dark:border-white/[0.08] shrink-0">
-        <div className="flex items-center gap-3 min-w-0">
-          <span dir="ltr" className="font-mono text-[19px] font-bold tracking-tight text-zinc-950 dark:text-[#f4f4f5] whitespace-nowrap shrink-0">
+      <div className="h-12 sm:h-14 px-3.5 sm:px-5 flex items-center justify-between border-b border-zinc-200 dark:border-white/[0.08] shrink-0">
+        <div className="flex items-center gap-2 min-w-0">
+          <span dir="ltr" className="font-mono text-[15px] sm:text-[16px] font-bold tracking-tight text-zinc-950 dark:text-[#f4f4f5] whitespace-nowrap shrink-0">
             masirSaz
           </span>
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/10 dark:bg-[#00d294]/10 border border-emerald-500/30 dark:border-[#00d294]/30 text-[11px] font-medium text-emerald-700 dark:text-[#00d294] shrink-0">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/10 dark:bg-[#00d294]/10 border border-emerald-500/30 dark:border-[#00d294]/30 text-[10px] font-medium text-emerald-700 dark:text-[#00d294] shrink-0">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 dark:bg-[#00d294]" />
             فعال
           </span>
@@ -1777,12 +1845,15 @@ export function MasirSazApp() {
         </button>
       </div>
 
-      {/* Project switcher */}
-      <div className="p-5 border-b border-zinc-200 dark:border-white/[0.08] space-y-3 shrink-0">
+      {/* My Projects: ultra-clean header (همه + جدید) + 2-row scrollable list with direct Pull & Delete */}
+      <div className="p-3 sm:p-4 border-b border-zinc-200 dark:border-white/[0.08] space-y-2 shrink-0">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 min-w-0">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-[#a1a1aa] whitespace-nowrap">
               پروژه‌های من
+            </span>
+            <span className="text-[10.5px] font-mono tabular-nums text-zinc-500 dark:text-[#a1a1aa] bg-zinc-100 dark:bg-white/[0.06] px-1.5 py-0.5 rounded-md">
+              {projects.length}
             </span>
             {projects.some((p) => Boolean(p.repoId)) && (
               <button
@@ -1796,230 +1867,120 @@ export function MasirSazApp() {
                 <RefreshCw className={`w-3 h-3 ${checkingAllRepos ? 'animate-spin' : ''}`} />
               </button>
             )}
-            {projects.filter((p) => Boolean(p.repoId || p.repoUrl)).length > 1 && (
-              <button
-                type="button"
-                disabled={pullingAllRepos}
-                onClick={() => void handlePullAllProjects()}
-                title="دریافت آخرین تغییرات (Pull) برای همه پروژه‌های متصل"
-                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg border border-zinc-200 dark:border-white/[0.08] bg-zinc-50 dark:bg-white/[0.03] hover:border-[#00d294]/40 hover:text-emerald-600 dark:hover:text-[#00d294] text-[10px] font-medium text-zinc-600 dark:text-[#a1a1aa] disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
-              >
-                {pullingAllRepos && <Loader2 className="w-2.5 h-2.5 animate-spin" />}
-                <span>Pull همه</span>
-              </button>
-            )}
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              setNewProjectOpen(true);
-              setMobileMenuOpen(false);
-            }}
-            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border border-zinc-200 dark:border-white/[0.08] text-[10.5px] font-semibold text-zinc-700 dark:text-[#f4f4f5] hover:bg-zinc-50 dark:hover:bg-white/[0.05] cursor-pointer whitespace-nowrap shrink-0 transition-colors"
-          >
-            <Plus className="w-3 h-3" />
-            <span>جدید</span>
-          </button>
-        </div>
-        {projects.some((p) => Boolean(p.repoId || p.repoUrl)) && (
-          <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-zinc-50 dark:bg-white/[0.03] border border-zinc-200/80 dark:border-white/[0.08]">
-            <span className="text-[11px] font-medium text-zinc-600 dark:text-[#a1a1aa]">
-              Pull خودکار گیت‌هاب
-            </span>
+          <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
-              role="switch"
-              aria-checked={autoPullEnabled}
               onClick={() => {
-                const next = !autoPullEnabled;
-                setAutoPullEnabled(next);
-                showToast(
-                  next
-                    ? 'Pull خودکار فعال شد؛ هر ۱۵ ثانیه گیت‌هاب بررسی می‌شود.'
-                    : 'Pull خودکار متوقف شد.'
-                );
-                if (next) {
-                  void checkProjectsGitHubStatus(undefined, { quiet: false });
-                }
+                setSidebarRepoSearch('');
+                setProjectSwitcherOpen(true);
               }}
-              className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10px] font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
-                autoPullEnabled
-                  ? 'bg-[#10b981]/10 text-emerald-700 dark:text-[#10b981] border-[#10b981]/30'
-                  : 'bg-zinc-100 dark:bg-white/5 text-zinc-500 dark:text-[#a1a1aa] border-zinc-200 dark:border-white/[0.08]'
-              }`}
+              title="مشاهده و جست‌وجوی همه ریپازیتوری‌ها"
+              className="relative inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border border-zinc-200 dark:border-white/[0.08] text-[10.5px] font-semibold text-zinc-600 dark:text-[#a1a1aa] hover:text-zinc-900 dark:hover:text-[#f4f4f5] hover:bg-zinc-50 dark:hover:bg-white/[0.05] cursor-pointer whitespace-nowrap shrink-0 transition-colors"
             >
-              <span
-                className={`w-1.5 h-1.5 rounded-full ${
-                  autoPullEnabled ? 'bg-[#10b981]' : 'bg-zinc-500'
-                }`}
-              />
-              <span>{autoPullEnabled ? 'فعال' : 'خاموش'}</span>
+              <span>همه</span>
+              {anyRepoNeedsPull && (
+                <span
+                  title="تغییر جدید در گیت‌هاب"
+                  className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"
+                />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setNewProjectOpen(true);
+                setProjectSwitcherOpen(false);
+                setMobileMenuOpen(false);
+              }}
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border border-zinc-200 dark:border-white/[0.08] text-[10.5px] font-semibold text-zinc-700 dark:text-[#f4f4f5] hover:bg-zinc-50 dark:hover:bg-white/[0.05] cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+            >
+              <Plus className="w-3 h-3" />
+              <span>جدید</span>
             </button>
           </div>
-        )}
-        {projects.length >= 5 && (
-          <div className="relative">
-            <Search className="w-3.5 h-3.5 text-zinc-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              value={sidebarRepoSearch}
-              onChange={(e) => setSidebarRepoSearch(e.target.value)}
-              placeholder="جست‌وجو بین پروژه‌ها..."
-              className="w-full rounded-lg border border-zinc-200 dark:border-white/[0.08] bg-zinc-50 dark:bg-[#09090b] pr-8 pl-2.5 py-1.5 text-base sm:text-xs text-zinc-900 dark:text-[#f4f4f5] placeholder:text-zinc-400 focus:outline-none focus:border-[#00d294]"
-            />
-          </div>
-        )}
-        <div className="space-y-1.5 max-h-56 overflow-y-auto">
-          {projects
-            .filter((p) => {
-              const q = sidebarRepoSearch.trim().toLowerCase();
-              if (!q) return true;
-              const repoLabel = p.repoMeta ? `${p.repoMeta.owner}/${p.repoMeta.repo}` : '';
-              return (
-                p.name.toLowerCase().includes(q) ||
-                repoLabel.toLowerCase().includes(q)
-              );
-            })
-            .map((p) => {
-              const isActive = p.id === activeProject.id;
-              const syncInfo = p.repoId ? repoSyncStatuses[p.repoId] : undefined;
-              const isPullingThis = Boolean(pullingProjectIds[p.id]);
-              const hasGitSource = Boolean(p.repoId || p.repoUrl);
-              const repoLabel = p.repoMeta ? `${p.repoMeta.owner}/${p.repoMeta.repo}` : '';
-              const isMenuOpen = openSidebarMenuId === p.id;
-              return (
-                <div
-                  key={p.id}
-                  className={`relative flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-xs transition-colors border ${
-                    isActive
-                      ? 'bg-emerald-500/[0.06] dark:bg-[#00d294]/[0.05] text-zinc-900 dark:text-[#f4f4f5] border-emerald-500/30 dark:border-[#00d294]/30 font-semibold'
-                      : 'text-zinc-700 dark:text-[#a1a1aa] border-transparent hover:bg-zinc-100 dark:hover:bg-white/[0.03] hover:dark:text-[#f4f4f5]'
-                  }`}
-                >
-                  <button
-                    type="button"
-                    onClick={() => handleSelectProject(p)}
-                    className="flex-1 min-w-0 flex items-start gap-2 text-right cursor-pointer"
-                  >
-                    <span className="mt-1 shrink-0">
-                      {p.repoId ? (
-                        syncInfo?.state === 'needs_pull' ? (
-                          <span
-                            title="تغییر جدید روی گیت‌هاب ثبت شده — نیاز به Pull"
-                            className="block w-2 h-2 rounded-full bg-amber-500 animate-pulse"
-                          />
-                        ) : syncInfo?.state === 'synced' ? (
-                          <CheckCircle2
-                            className="w-4 h-4 text-emerald-600 dark:text-[#00d294]"
-                            aria-label="گیت‌هاب و فایل کلون‌شده کاملاً یکی و به‌روز هستند"
-                          />
-                        ) : syncInfo?.state === 'checking' || isPullingThis ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600 dark:text-[#00d294]" />
-                        ) : (
-                          <GitBranch
-                            className="w-3.5 h-3.5 text-zinc-400 dark:text-[#a1a1aa]"
-                            aria-label={syncInfo?.error || 'متصل به گیت‌هاب'}
-                          />
-                        )
-                      ) : p.repoUrl ? (
-                        <GitBranch
-                          className="w-3.5 h-3.5 text-zinc-400 dark:text-[#a1a1aa]"
-                          aria-label="دارای لینک گیت‌هاب — آماده Pull/کلون"
-                        />
-                      ) : (
-                        <span
-                          title="به گیت‌هاب متصل نیست"
-                          className="block w-2 h-2 rounded-full bg-zinc-300 dark:bg-zinc-700"
-                        />
-                      )}
-                    </span>
-                    <span className="min-w-0 flex-1 space-y-0.5">
-                      <span className="block truncate">{p.name}</span>
-                      {repoLabel && (
-                        <span
-                          dir="ltr"
-                          className="block text-[10px] font-mono text-zinc-400 dark:text-[#a1a1aa] truncate text-right"
-                        >
-                          {repoLabel}
-                        </span>
-                      )}
-                    </span>
-                  </button>
-
-                  {(hasGitSource || projects.length > 1) && (
-                    <div className="shrink-0">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setOpenSidebarMenuId(isMenuOpen ? null : p.id);
-                        }}
-                        aria-label={`گزینه‌های ${p.name}`}
-                        className="p-1 rounded-lg text-zinc-400 hover:text-zinc-800 dark:hover:text-[#f4f4f5] hover:bg-zinc-200/60 dark:hover:bg-white/[0.08] cursor-pointer"
-                      >
-                        {isPullingThis ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600 dark:text-[#00d294]" />
-                        ) : (
-                          <MoreVertical className="w-3.5 h-3.5" />
-                        )}
-                      </button>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
         </div>
-        {(() => {
-          const menuProject = openSidebarMenuId
-            ? projects.find((item) => item.id === openSidebarMenuId) || null
-            : null;
-          if (!menuProject) return null;
-          const isPullingThis = Boolean(pullingProjectIds[menuProject.id]);
-          const hasGitSource = Boolean(menuProject.repoId || menuProject.repoUrl);
-          return (
-            <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-3 sm:p-4">
+
+        {/* Scrollable compact list showing 2 full repositories plus a peek of the 3rd as a scroll cue */}
+        <div
+          data-sidebar-projects-list="true"
+          className="space-y-1.5 max-h-[128px] overflow-y-auto pt-0.5 pb-2.5 px-0.5 scroll-py-2"
+        >
+          {projects.map((p) => {
+            const isActive = p.id === activeProject.id;
+            const syncInfo = p.repoId ? repoSyncStatuses[p.repoId] : undefined;
+            const isPullingThis = Boolean(pullingProjectIds[p.id]);
+            const hasGitSource = Boolean(p.repoId || p.repoUrl);
+            const repoLabel = p.repoMeta ? `${p.repoMeta.owner}/${p.repoMeta.repo}` : '';
+            return (
               <div
-                className="fixed inset-0 bg-black/55 backdrop-blur-[2px]"
-                onClick={() => setOpenSidebarMenuId(null)}
-                aria-hidden="true"
-              />
-              <div className="relative z-10 w-full max-w-xs rounded-2xl border border-zinc-200 dark:border-white/[0.12] bg-white dark:bg-[#18181b] shadow-2xl overflow-hidden">
-                <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-zinc-100 dark:border-white/[0.08]">
-                  <div className="min-w-0">
-                    <div className="text-xs font-semibold text-zinc-900 dark:text-[#f4f4f5] truncate">
-                      {menuProject.name}
-                    </div>
-                    {menuProject.repoMeta && (
-                      <div
-                        dir="ltr"
-                        className="text-[10.5px] font-mono text-zinc-500 dark:text-[#a1a1aa] truncate text-right"
-                      >
-                        {menuProject.repoMeta.owner}/{menuProject.repoMeta.repo}
-                      </div>
+                key={p.id}
+                data-active-project={isActive ? 'true' : undefined}
+                className={`flex items-center justify-between gap-1.5 rounded-xl px-2.5 py-2 text-xs transition-colors border ${
+                  isActive
+                    ? 'bg-emerald-500/[0.07] dark:bg-[#00d294]/[0.06] text-zinc-900 dark:text-[#f4f4f5] border-emerald-500/35 dark:border-[#00d294]/35 font-semibold'
+                    : 'text-zinc-700 dark:text-[#a1a1aa] border-transparent hover:bg-zinc-100 dark:hover:bg-white/[0.04] hover:dark:text-[#f4f4f5]'
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => handleSelectProject(p)}
+                  className="flex-1 min-w-0 flex items-start gap-2 text-right cursor-pointer"
+                >
+                  <span className="mt-1 shrink-0">
+                    {p.repoId ? (
+                      syncInfo?.state === 'needs_pull' ? (
+                        <span
+                          title="تغییر جدید روی گیت‌هاب ثبت شده — نیاز به Pull"
+                          className="block w-2 h-2 rounded-full bg-amber-500 animate-pulse"
+                        />
+                      ) : syncInfo?.state === 'synced' ? (
+                        <CheckCircle2
+                          className="w-3.5 h-3.5 text-emerald-600 dark:text-[#00d294]"
+                          aria-label="به‌روز"
+                        />
+                      ) : syncInfo?.state === 'checking' || isPullingThis ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600 dark:text-[#00d294]" />
+                      ) : (
+                        <GitBranch className="w-3.5 h-3.5 text-zinc-400 dark:text-[#a1a1aa]" />
+                      )
+                    ) : p.repoUrl ? (
+                      <GitBranch className="w-3.5 h-3.5 text-zinc-400 dark:text-[#a1a1aa]" />
+                    ) : (
+                      <span className="block w-2 h-2 rounded-full bg-zinc-300 dark:bg-zinc-700" />
                     )}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setOpenSidebarMenuId(null)}
-                    aria-label="بستن"
-                    className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-800 dark:hover:text-white cursor-pointer"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-                <div className="py-1.5">
+                  </span>
+                  <span className="min-w-0 flex-1 space-y-0.5">
+                    <span className="block text-xs truncate">{p.name}</span>
+                    {repoLabel && (
+                      <span
+                        dir="ltr"
+                        className="block text-[10px] font-mono text-zinc-400 dark:text-[#a1a1aa] truncate text-right"
+                      >
+                        {repoLabel}
+                      </span>
+                    )}
+                  </span>
+                </button>
+
+                <div className="flex items-center gap-0.5 shrink-0">
                   {hasGitSource && (
                     <button
                       type="button"
                       disabled={isPullingThis}
                       onClick={(e) => {
                         e.stopPropagation();
-                        setOpenSidebarMenuId(null);
-                        void handlePullProjectFromSidebar(menuProject);
+                        void handlePullProjectFromSidebar(p);
                       }}
-                      className="w-full flex items-center gap-2.5 px-4 py-3 text-xs font-medium text-emerald-700 dark:text-[#00d294] hover:bg-zinc-50 dark:hover:bg-white/[0.06] disabled:opacity-50 text-right cursor-pointer"
+                      title={p.repoId ? 'Pull سریع از گیت‌هاب' : 'کلون مخزن'}
+                      aria-label={`Pull ${p.name}`}
+                      className="p-1.5 rounded-lg text-emerald-600 dark:text-[#00d294] hover:bg-emerald-500/15 disabled:opacity-45 cursor-pointer transition-colors"
                     >
-                      <RefreshCw className="w-4 h-4" />
-                      <span>{menuProject.repoId ? 'دریافت تغییرات (Pull)' : 'کلون مخزن'}</span>
+                      {isPullingThis ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <RefreshCw className="w-3.5 h-3.5" />
+                      )}
                     </button>
                   )}
                   {projects.length > 1 && (
@@ -2027,31 +1988,31 @@ export function MasirSazApp() {
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
-                        setOpenSidebarMenuId(null);
-                        handleDeleteProject(menuProject.id);
+                        handleDeleteProject(p.id);
                       }}
-                      className="w-full flex items-center gap-2.5 px-4 py-3 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-500/10 text-right cursor-pointer"
+                      title="حذف سریع پروژه"
+                      aria-label={`حذف ${p.name}`}
+                      className="p-1.5 rounded-lg text-zinc-400 hover:text-red-500 hover:bg-red-500/10 cursor-pointer transition-colors"
                     >
-                      <Trash2 className="w-4 h-4" />
-                      <span>حذف پروژه</span>
+                      <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   )}
                 </div>
               </div>
-            </div>
-          );
-        })()}
+            );
+          })}
+        </div>
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 p-5 space-y-2 overflow-y-auto">
+      <nav className="flex-1 min-h-0 px-3.5 sm:px-5 py-3 sm:py-4 space-y-1.5 overflow-y-auto">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const active = activeTab === item.id;
           return (
             <div
               key={item.id}
-              className={`w-full flex items-center gap-1 pr-1.5 pl-2 rounded-xl transition-all min-h-[44px] border ${
+              className={`w-full flex items-center gap-1 pr-1.5 pl-2 rounded-xl transition-all min-h-[42px] sm:min-h-[44px] border ${
                 active
                   ? 'bg-emerald-500/10 dark:bg-[#00d294]/10 text-emerald-700 dark:text-[#00d294] border-emerald-500/30 dark:border-[#00d294]/30 font-semibold'
                   : 'border-transparent text-zinc-600 dark:text-[#a1a1aa] hover:bg-zinc-100 dark:hover:bg-white/[0.03] hover:dark:text-[#f4f4f5]'
@@ -2063,7 +2024,7 @@ export function MasirSazApp() {
                   setActiveTab(item.id);
                   setMobileMenuOpen(false);
                 }}
-                className="flex-1 min-w-0 flex items-center gap-3 px-2.5 py-2.5 text-[14px] cursor-pointer whitespace-nowrap text-right"
+                className="flex-1 min-w-0 flex items-center gap-3 px-2.5 py-2 sm:py-2.5 text-[14px] cursor-pointer whitespace-nowrap text-right"
               >
                 <Icon className="w-[18px] h-[18px] shrink-0" />
                 <span className="truncate">{item.label}</span>
@@ -2077,7 +2038,7 @@ export function MasirSazApp() {
       </nav>
 
       {/* Bottom progress & theme */}
-      <div className="p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] border-t border-zinc-200 dark:border-white/[0.08] space-y-3 shrink-0">
+      <div className="p-3.5 sm:p-5 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] border-t border-zinc-200 dark:border-white/[0.08] space-y-2.5 sm:space-y-3 shrink-0">
         <div className="space-y-2">
           <div className="flex items-center justify-between text-[11px]">
             <span className="text-zinc-500 dark:text-[#a1a1aa]">پیشرفت نقشه راه</span>
@@ -2098,35 +2059,39 @@ export function MasirSazApp() {
 
         <PWAInstallButton variant="sidebar" />
 
-        <button
-          type="button"
-          onClick={() => {
-            setSiteGuideOpen(true);
-            setMobileMenuOpen(false);
-          }}
-          className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-zinc-200 dark:border-white/[0.08] bg-transparent text-[11.5px] font-semibold text-zinc-700 dark:text-[#f4f4f5] hover:bg-zinc-50 dark:hover:bg-white/[0.05] transition-colors cursor-pointer"
-        >
-          <BookOpen className="w-3.5 h-3.5 text-emerald-600 dark:text-[#00d294]" />
-          <span>راهنمای کامل سایت</span>
-        </button>
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setSiteGuideOpen(true);
+              setMobileMenuOpen(false);
+            }}
+            title="راهنمای کامل سایت"
+            className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl border border-zinc-200 dark:border-white/[0.08] bg-transparent text-[11px] font-semibold text-zinc-700 dark:text-[#f4f4f5] hover:bg-zinc-50 dark:hover:bg-white/[0.05] transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <BookOpen className="w-3.5 h-3.5 text-emerald-600 dark:text-[#00d294] shrink-0" />
+            <span>راهنما</span>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
-          className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl border border-zinc-200 dark:border-white/[0.08] text-[11.5px] font-medium text-zinc-600 dark:text-[#a1a1aa] hover:bg-zinc-50 dark:hover:bg-white/[0.04] hover:dark:text-[#f4f4f5] transition-colors cursor-pointer"
-        >
-          {theme === 'dark' ? (
-            <>
-              <Sun className="w-3.5 h-3.5" />
-              <span>حالت روشن</span>
-            </>
-          ) : (
-            <>
-              <Moon className="w-3.5 h-3.5" />
-              <span>حالت تاریک</span>
-            </>
-          )}
-        </button>
+          <button
+            type="button"
+            onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+            title={theme === 'dark' ? 'تغییر به حالت روشن' : 'تغییر به حالت تاریک'}
+            className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl border border-zinc-200 dark:border-white/[0.08] text-[11px] font-medium text-zinc-600 dark:text-[#a1a1aa] hover:bg-zinc-50 dark:hover:bg-white/[0.04] hover:dark:text-[#f4f4f5] transition-colors cursor-pointer whitespace-nowrap"
+          >
+            {theme === 'dark' ? (
+              <>
+                <Sun className="w-3.5 h-3.5 shrink-0" />
+                <span>حالت روشن</span>
+              </>
+            ) : (
+              <>
+                <Moon className="w-3.5 h-3.5 shrink-0" />
+                <span>حالت تاریک</span>
+              </>
+            )}
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -2806,6 +2771,309 @@ export function MasirSazApp() {
         onClose={() => setSiteGuideOpen(false)}
         onNavigateTab={(tab) => setActiveTab(tab)}
       />
+
+      {/* Dedicated Searchable Projects & Repositories Picker Sheet */}
+      {projectSwitcherOpen && (
+        <div className="fixed inset-0 z-[55] flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div
+            className="fixed inset-0 bg-black/60 backdrop-blur-[2px]"
+            onClick={() => setProjectSwitcherOpen(false)}
+            aria-hidden="true"
+          />
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="انتخاب پروژه و ریپازیتوری"
+            className="relative z-10 w-full sm:max-w-md max-h-[82dvh] flex flex-col rounded-t-2xl sm:rounded-2xl border border-zinc-200 dark:border-white/[0.12] bg-white dark:bg-[#18181b] shadow-2xl overflow-hidden pb-[env(safe-area-inset-bottom,0px)]"
+          >
+            <div className="flex items-center justify-between gap-2 px-4 py-3.5 border-b border-zinc-200 dark:border-white/[0.08] shrink-0">
+              <div className="flex items-center gap-2 min-w-0">
+                <h2 className="text-sm font-bold text-zinc-900 dark:text-[#f4f4f5] truncate">
+                  پروژه‌های من
+                </h2>
+                <span className="text-[11px] font-mono tabular-nums text-zinc-500 dark:text-[#a1a1aa] bg-zinc-100 dark:bg-white/[0.06] px-1.5 py-0.5 rounded-md">
+                  {projects.length}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {projects.filter((p) => Boolean(p.repoId || p.repoUrl)).length > 1 && (
+                  <button
+                    type="button"
+                    disabled={pullingAllRepos}
+                    onClick={() => void handlePullAllProjects()}
+                    title="دریافت آخرین تغییرات (Pull) برای همه پروژه‌های متصل"
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-zinc-200 dark:border-white/[0.08] bg-zinc-50 dark:bg-white/[0.03] hover:border-[#00d294]/40 hover:text-emerald-600 dark:hover:text-[#00d294] text-[11px] font-medium text-zinc-600 dark:text-[#a1a1aa] disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                  >
+                    {pullingAllRepos && <Loader2 className="w-3 h-3 animate-spin" />}
+                    <span>Pull همه</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProjectSwitcherOpen(false);
+                    setNewProjectOpen(true);
+                    setMobileMenuOpen(false);
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 dark:bg-[#00d294] text-white dark:text-zinc-950 text-[11px] font-semibold cursor-pointer whitespace-nowrap"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>جدید</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setProjectSwitcherOpen(false)}
+                  aria-label="بستن"
+                  className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-800 dark:hover:text-white cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="px-4 py-3 border-b border-zinc-100 dark:border-white/[0.06] space-y-2.5 shrink-0">
+              {projects.some((p) => Boolean(p.repoId || p.repoUrl)) && (
+                <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-zinc-50 dark:bg-white/[0.03] border border-zinc-200/80 dark:border-white/[0.08]">
+                  <span className="text-[11px] font-medium text-zinc-600 dark:text-[#a1a1aa]">
+                    Pull خودکار گیت‌هاب
+                  </span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={autoPullEnabled}
+                    onClick={() => {
+                      const next = !autoPullEnabled;
+                      setAutoPullEnabled(next);
+                      showToast(
+                        next
+                          ? 'Pull خودکار فعال شد؛ هر ۱۵ ثانیه گیت‌هاب بررسی می‌شود.'
+                          : 'Pull خودکار متوقف شد.'
+                      );
+                      if (next) {
+                        void checkProjectsGitHubStatus(undefined, { quiet: false });
+                      }
+                    }}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[10.5px] font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
+                      autoPullEnabled
+                        ? 'bg-[#10b981]/10 text-emerald-700 dark:text-[#10b981] border-[#10b981]/30'
+                        : 'bg-zinc-100 dark:bg-white/5 text-zinc-500 dark:text-[#a1a1aa] border-zinc-200 dark:border-white/[0.08]'
+                    }`}
+                  >
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${
+                        autoPullEnabled ? 'bg-[#10b981]' : 'bg-zinc-500'
+                      }`}
+                    />
+                    <span>{autoPullEnabled ? 'فعال' : 'خاموش'}</span>
+                  </button>
+                </div>
+              )}
+
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-zinc-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  value={sidebarRepoSearch}
+                  onChange={(e) => setSidebarRepoSearch(e.target.value)}
+                  placeholder="جست‌وجو بین پروژه‌ها و ریپازیتوری‌ها..."
+                  className="w-full rounded-xl border border-zinc-200 dark:border-white/[0.08] bg-zinc-50 dark:bg-[#09090b] pr-9 pl-3 py-2 text-base sm:text-xs text-zinc-900 dark:text-[#f4f4f5] placeholder:text-zinc-400 focus:outline-none focus:border-[#00d294]"
+                />
+              </div>
+            </div>
+
+            <div
+              data-sidebar-projects-list="true"
+              className="flex-1 min-h-0 overflow-y-auto p-3 space-y-1.5"
+            >
+              {filteredSidebarProjects.length === 0 ? (
+                <div className="py-8 text-center text-xs text-zinc-500 dark:text-[#a1a1aa]">
+                  پروژه‌ای با این نام پیدا نشد.
+                </div>
+              ) : (
+                filteredSidebarProjects.map((p) => {
+                  const isActive = p.id === activeProject.id;
+                  const syncInfo = p.repoId ? repoSyncStatuses[p.repoId] : undefined;
+                  const isPullingThis = Boolean(pullingProjectIds[p.id]);
+                  const hasGitSource = Boolean(p.repoId || p.repoUrl);
+                  const repoLabel = p.repoMeta ? `${p.repoMeta.owner}/${p.repoMeta.repo}` : '';
+                  return (
+                    <div
+                      key={p.id}
+                      data-active-project={isActive ? 'true' : undefined}
+                      className={`relative flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-xs transition-colors border ${
+                        isActive
+                          ? 'bg-emerald-500/[0.08] dark:bg-[#00d294]/[0.07] text-zinc-900 dark:text-[#f4f4f5] border-emerald-500/35 dark:border-[#00d294]/35 font-semibold'
+                          : 'text-zinc-700 dark:text-[#a1a1aa] border-transparent hover:bg-zinc-100 dark:hover:bg-white/[0.04] hover:dark:text-[#f4f4f5]'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => handleSelectProject(p)}
+                        className="flex-1 min-w-0 flex items-start gap-2.5 text-right cursor-pointer"
+                      >
+                        <span className="mt-1 shrink-0">
+                          {p.repoId ? (
+                            syncInfo?.state === 'needs_pull' ? (
+                              <span
+                                title="تغییر جدید روی گیت‌هاب ثبت شده — نیاز به Pull"
+                                className="block w-2 h-2 rounded-full bg-amber-500 animate-pulse"
+                              />
+                            ) : syncInfo?.state === 'synced' ? (
+                              <CheckCircle2
+                                className="w-4 h-4 text-emerald-600 dark:text-[#00d294]"
+                                aria-label="گیت‌هاب و فایل کلون‌شده کاملاً یکی و به‌روز هستند"
+                              />
+                            ) : syncInfo?.state === 'checking' || isPullingThis ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600 dark:text-[#00d294]" />
+                            ) : (
+                              <GitBranch
+                                className="w-3.5 h-3.5 text-zinc-400 dark:text-[#a1a1aa]"
+                                aria-label={syncInfo?.error || 'متصل به گیت‌هاب'}
+                              />
+                            )
+                          ) : p.repoUrl ? (
+                            <GitBranch
+                              className="w-3.5 h-3.5 text-zinc-400 dark:text-[#a1a1aa]"
+                              aria-label="دارای لینک گیت‌هاب — آماده Pull/کلون"
+                            />
+                          ) : (
+                            <span
+                              title="به گیت‌هاب متصل نیست"
+                              className="block w-2 h-2 rounded-full bg-zinc-300 dark:bg-zinc-700"
+                            />
+                          )}
+                        </span>
+                        <span className="min-w-0 flex-1 space-y-0.5">
+                          <span className="block truncate">{p.name}</span>
+                          {repoLabel && (
+                            <span
+                              dir="ltr"
+                              className="block text-[10.5px] font-mono text-zinc-400 dark:text-[#a1a1aa] truncate text-right"
+                            >
+                              {repoLabel}
+                            </span>
+                          )}
+                        </span>
+                      </button>
+
+                      <div className="flex items-center gap-1 shrink-0">
+                        {hasGitSource && (
+                          <button
+                            type="button"
+                            disabled={isPullingThis}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void handlePullProjectFromSidebar(p);
+                            }}
+                            title={p.repoId ? 'Pull سریع از گیت‌هاب' : 'کلون مخزن'}
+                            aria-label={`Pull ${p.name}`}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-emerald-500/30 dark:border-[#00d294]/30 bg-emerald-500/10 text-emerald-700 dark:text-[#00d294] hover:bg-emerald-500/20 disabled:opacity-45 text-[11px] font-medium cursor-pointer transition-colors"
+                          >
+                            {isPullingThis ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <RefreshCw className="w-3.5 h-3.5" />
+                            )}
+                            <span>{p.repoId ? 'Pull' : 'کلون'}</span>
+                          </button>
+                        )}
+                        {projects.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDeleteProject(p.id);
+                            }}
+                            title="حذف پروژه"
+                            aria-label={`حذف ${p.name}`}
+                            className="p-1.5 rounded-lg text-zinc-400 hover:text-red-500 hover:bg-red-500/10 cursor-pointer transition-colors"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Per-project action menu sheet */}
+      {(() => {
+        const menuProject = openSidebarMenuId
+          ? projects.find((item) => item.id === openSidebarMenuId) || null
+          : null;
+        if (!menuProject) return null;
+        const isPullingThis = Boolean(pullingProjectIds[menuProject.id]);
+        const hasGitSource = Boolean(menuProject.repoId || menuProject.repoUrl);
+        return (
+          <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-3 sm:p-4">
+            <div
+              className="fixed inset-0 bg-black/55 backdrop-blur-[2px]"
+              onClick={() => setOpenSidebarMenuId(null)}
+              aria-hidden="true"
+            />
+            <div className="relative z-10 w-full max-w-xs rounded-2xl border border-zinc-200 dark:border-white/[0.12] bg-white dark:bg-[#18181b] shadow-2xl overflow-hidden">
+              <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-zinc-100 dark:border-white/[0.08]">
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-zinc-900 dark:text-[#f4f4f5] truncate">
+                    {menuProject.name}
+                  </div>
+                  {menuProject.repoMeta && (
+                    <div
+                      dir="ltr"
+                      className="text-[10.5px] font-mono text-zinc-500 dark:text-[#a1a1aa] truncate text-right"
+                    >
+                      {menuProject.repoMeta.owner}/{menuProject.repoMeta.repo}
+                    </div>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setOpenSidebarMenuId(null)}
+                  aria-label="بستن"
+                  className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-800 dark:hover:text-white cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="py-1.5">
+                {hasGitSource && (
+                  <button
+                    type="button"
+                    disabled={isPullingThis}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setOpenSidebarMenuId(null);
+                      void handlePullProjectFromSidebar(menuProject);
+                    }}
+                    className="w-full flex items-center gap-2.5 px-4 py-3 text-xs font-medium text-emerald-700 dark:text-[#00d294] hover:bg-zinc-50 dark:hover:bg-white/[0.06] disabled:opacity-50 text-right cursor-pointer"
+                  >
+                    <RefreshCw className="w-4 h-4" />
+                    <span>{menuProject.repoId ? 'دریافت تغییرات (Pull)' : 'کلون مخزن'}</span>
+                  </button>
+                )}
+                {projects.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setOpenSidebarMenuId(null);
+                      handleDeleteProject(menuProject.id);
+                    }}
+                    className="w-full flex items-center gap-2.5 px-4 py-3 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-500/10 text-right cursor-pointer"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                    <span>حذف پروژه</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Mobile Bottom Navigation Bar */}
       <nav

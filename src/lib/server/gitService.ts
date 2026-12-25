@@ -1564,3 +1564,175 @@ export function resolveLocalImports(
 
   return resolved;
 }
+
+/**
+ * Safely deletes a cloned repository folder from disk (strictly inside REPOS_BASE_DIR).
+ */
+export async function deleteClonedRepo(repoId: string): Promise<{ deleted: boolean }> {
+  const repoDir = resolveSafeRepoDir(repoId);
+  return withRepoLock(path.basename(repoDir), async () => {
+    try {
+      await fs.access(repoDir);
+    } catch {
+      return { deleted: false };
+    }
+    await fs.rm(repoDir, { recursive: true, force: true });
+    return { deleted: true };
+  });
+}
+
+/**
+ * Token-efficient whole-project context builder: provides the full file tree,
+ * recent commits, package.json summary, and targeted short snippets only for the
+ * files relevant to the current query — minimizing token usage while keeping full visibility.
+ */
+export async function buildCompactRepoContext(
+  repoId: string | undefined,
+  opts: {
+    queryText?: string;
+    maxSnippets?: number;
+    maxCharsPerSnippet?: number;
+    maxTotalChars?: number;
+  } = {}
+): Promise<RepoContextResult> {
+  if (!repoId) {
+    return {
+      text: 'این پروژه مستقل است و هنوز ریپازیتوری گیت‌هابی متصل نشده است (حالت ساخت از صفر).',
+      referencedFiles: [],
+      missing: false,
+      totalFiles: 0,
+      truncatedFiles: [],
+      omittedFiles: [],
+    };
+  }
+
+  let repoDir: string;
+  let storedMeta: StoredRepoMeta | null = null;
+  let hasGitDir = false;
+  try {
+    repoDir = resolveSafeRepoDir(repoId);
+    hasGitDir = await hasGitDirectory(repoDir);
+    storedMeta = await readStoredRepoMeta(repoDir);
+    if (!hasGitDir && !storedMeta) {
+      return {
+        text: `ریپازیتوری ${repoId} روی سرور یافت نشد.`,
+        referencedFiles: [],
+        missing: true,
+        totalFiles: 0,
+        truncatedFiles: [],
+        omittedFiles: [],
+        repoIdentity: { repoId },
+      };
+    }
+  } catch {
+    return {
+      text: `شناسه ریپازیتوری ${repoId} نامعتبر است.`,
+      referencedFiles: [],
+      missing: true,
+      totalFiles: 0,
+      truncatedFiles: [],
+      omittedFiles: [],
+      repoIdentity: { repoId },
+    };
+  }
+
+  const maxSnippets = opts.maxSnippets ?? 10;
+  const maxCharsPerSnippet = opts.maxCharsPerSnippet ?? 3_200;
+  const maxTotalChars = opts.maxTotalChars ?? 28_000;
+
+  const tree = await getRepoTree(repoId, 1500);
+  const files = tree.filter((t) => t.type === 'file').map((t) => t.path);
+  const commits = (storedMeta?.commits || [])
+    .slice(0, 6)
+    .map((c) => `${c.hash}: ${c.message}`)
+    .join(' | ');
+
+  const queryTokens = String(opts.queryText || '')
+    .toLowerCase()
+    .split(/[\s,،.:;()\[\]"'`/\\?!؟]+/)
+    .filter((t) => t.length >= 3);
+
+  const picked: string[] = [];
+  const tryPick = (rel: string) => {
+    if (picked.length >= maxSnippets || picked.includes(rel)) return;
+    if (files.includes(rel) && isUsefulSourceFile(rel)) picked.push(rel);
+  };
+
+  // Core metadata & entry points first
+  for (const core of [
+    'package.json',
+    'README.md',
+    'src/types.ts',
+    'src/app/layout.tsx',
+    'src/app/page.tsx',
+    'src/App.tsx',
+    'server.ts',
+  ]) {
+    tryPick(core);
+  }
+
+  // Query-matched files
+  if (queryTokens.length > 0) {
+    for (const f of files) {
+      if (picked.length >= maxSnippets) break;
+      const lower = f.toLowerCase();
+      if (queryTokens.some((tok) => lower.includes(tok))) {
+        tryPick(f);
+      }
+    }
+  }
+
+  // Recent commit files
+  for (const cf of storedMeta?.latestCommitFiles || []) {
+    if (picked.length >= maxSnippets) break;
+    tryPick(cf.path);
+  }
+
+  const snippets: string[] = [];
+  const referencedFiles: string[] = [];
+  let usedChars = 0;
+
+  for (const rel of picked) {
+    if (usedChars >= maxTotalChars) break;
+    try {
+      const f = await readRepoFile(repoId, rel, maxCharsPerSnippet + 500);
+      const allowance = Math.min(maxCharsPerSnippet, maxTotalChars - usedChars);
+      const excerpt = f.content.slice(0, allowance);
+      const cutNote = f.content.length > allowance || f.truncated ? '\n[...ادامه فایل خلاصه شد...]' : '';
+      snippets.push(`--- ${rel} ---\n${excerpt}${cutNote}`);
+      referencedFiles.push(rel);
+      usedChars += excerpt.length;
+    } catch {
+      // skip unreadable
+    }
+  }
+
+  const identityLabel =
+    storedMeta?.owner && storedMeta?.repo ? `${storedMeta.owner}/${storedMeta.repo}` : repoId;
+
+  const text = [
+    `ریپازیتوری فعال (خلاصه بهینه‌شده توکن): ${identityLabel} (${files.length} فایل)`,
+    commits ? `آخرین کامیت‌ها: ${commits}` : '',
+    `درخت فایل‌ها (ساختار کامل):\n${files.slice(0, 600).join('\n')}`,
+    snippets.length > 0 ? `نمونه کدهای کلیدی و مرتبط:\n${snippets.join('\n\n')}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+
+  return {
+    text,
+    referencedFiles,
+    headCommitHash: storedMeta?.headSha?.slice(0, 7) || storedMeta?.commits?.[0]?.hash,
+    missing: false,
+    totalFiles: files.length,
+    truncatedFiles: [],
+    omittedFiles: [],
+    repoIdentity: {
+      repoId,
+      owner: storedMeta?.owner,
+      repo: storedMeta?.repo,
+      url: storedMeta?.url,
+      branch: storedMeta?.branch,
+    },
+  };
+}

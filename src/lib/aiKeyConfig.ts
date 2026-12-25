@@ -333,6 +333,28 @@ export function normalizeAISettings(raw: Partial<AISettings> | null | undefined)
     activeConfig = providerConfigs[provider] || emptyProviderConfig();
   }
 
+  const keyPool = Array.isArray(raw?.keyPool)
+    ? raw.keyPool
+        .filter((e): e is NonNullable<AISettings['keyPool']>[number] => Boolean(e && typeof e === 'object'))
+        .slice(0, 12)
+        .map((e, idx) => ({
+          id: String(e.id || `key_${idx + 1}`),
+          label: String(e.label || `کلید ${idx + 1}`).slice(0, 60),
+          provider: (e.provider === 'gemini' ||
+          e.provider === 'openai' ||
+          e.provider === 'anthropic' ||
+          e.provider === 'custom'
+            ? e.provider
+            : 'gemini') as Exclude<AIProvider, 'server_gemini'>,
+          apiKey: String(e.apiKey || ''),
+          model: String(e.model || '').slice(0, 100),
+          baseUrl: String(e.baseUrl || '').slice(0, 200),
+          enabled: e.enabled !== false,
+        }))
+    : [];
+
+  const multiModelMode = raw?.multiModelMode === 'synthesize' ? 'synthesize' : 'failover';
+
   return {
     provider,
     model: isPersonalProvider(provider)
@@ -354,6 +376,8 @@ export function normalizeAISettings(raw: Partial<AISettings> | null | undefined)
     githubToken: String(raw?.githubToken || ''),
     providerConfigs,
     customPresetConfigs,
+    keyPool,
+    multiModelMode,
   };
 }
 

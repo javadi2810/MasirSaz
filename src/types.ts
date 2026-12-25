@@ -8,6 +8,18 @@ export interface ProviderKeyConfig {
 
 export type CustomPresetSlot = 'openrouter' | 'deepseek' | 'groq' | 'custom';
 
+export type MultiModelMode = 'failover' | 'synthesize';
+
+export interface AIKeyEntry {
+  id: string;
+  label: string;
+  provider: Exclude<AIProvider, 'server_gemini'>;
+  apiKey: string;
+  model: string;
+  baseUrl: string;
+  enabled: boolean;
+}
+
 export interface AISettings {
   provider: AIProvider;
   model: string;
@@ -16,6 +28,8 @@ export interface AISettings {
   githubToken: string;
   providerConfigs?: Partial<Record<Exclude<AIProvider, 'server_gemini'>, ProviderKeyConfig>>;
   customPresetConfigs?: Partial<Record<CustomPresetSlot, ProviderKeyConfig>>;
+  keyPool?: AIKeyEntry[];
+  multiModelMode?: MultiModelMode;
 }
 
 export interface RepoCommit {
@@ -62,6 +76,33 @@ export interface ChatAttachment {
   textContent?: string;
 }
 
+export type ChatArtifactKind =
+  | 'json'
+  | 'markdown'
+  | 'html'
+  | 'pdf_html'
+  | 'csv'
+  | 'svg'
+  | 'text'
+  | 'code';
+
+export interface ChatArtifact {
+  id: string;
+  filename: string;
+  mimeType: string;
+  kind: ChatArtifactKind;
+  content: string;
+  title?: string;
+}
+
+export interface GeneratedChatImage {
+  id: string;
+  prompt: string;
+  dataUrl: string;
+  mimeType: string;
+  aspectRatio?: string;
+}
+
 export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
@@ -69,6 +110,9 @@ export interface ChatMessage {
   createdAt: string;
   referencedFiles?: string[];
   attachments?: ChatAttachment[];
+  artifacts?: ChatArtifact[];
+  generatedImages?: GeneratedChatImage[];
+  modelsUsed?: string[];
 }
 
 export type PriorityLevel = 'critical' | 'high' | 'medium' | 'low';
@@ -117,6 +161,17 @@ export interface ProjectRoadmap {
 
 export type IdeaStatus = 'idea' | 'planned' | 'done';
 
+export type IdeaCategory =
+  | 'ui'
+  | 'feature'
+  | 'backend'
+  | 'seo'
+  | 'performance'
+  | 'content'
+  | 'security'
+  | 'monetization'
+  | 'other';
+
 export interface IdeaItem {
   id: string;
   number?: number;
@@ -124,6 +179,8 @@ export interface IdeaItem {
   description: string;
   priority: PriorityLevel;
   status: IdeaStatus;
+  category?: IdeaCategory;
+  targetSection?: string;
   goalId?: string;
   prompt?: string;
   targetFiles?: string[];
@@ -131,6 +188,20 @@ export interface IdeaItem {
   chatHistory?: ChatMessage[];
   autoChecked?: boolean;
   autoNote?: string;
+  createdAt: string;
+}
+
+export interface AISuggestedIdea {
+  id: string;
+  title: string;
+  description: string;
+  reason?: string;
+  priority: PriorityLevel;
+  category?: IdeaCategory;
+  targetSection?: string;
+  prompt?: string;
+  targetFiles?: string[];
+  commitMessage?: string;
   createdAt: string;
 }
 
@@ -496,9 +567,13 @@ export interface ProjectData {
   repoUrl: string;
   repoId?: string;
   repoMeta?: RepoSummary;
+  mainGoal?: string;
+  goalChatHistory?: ChatMessage[];
   ideas: string;
   goals?: GoalItem[];
   ideaItems?: IdeaItem[];
+  aiSuggestedIdeas?: AISuggestedIdea[];
+  ideasChatHistory?: ChatMessage[];
   roadmap: ProjectRoadmap;
   review?: ProjectReview;
   designReviews?: Record<string, ComponentDesignReview>;

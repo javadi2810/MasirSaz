@@ -93,7 +93,12 @@ interface RepoViewProps {
   settings: AISettings;
   syncingAfterPull: boolean;
   onSyncAfterPull: () => void;
-  onRepoSynced: (repo: RepoSummary, url: string, sourceProjectId?: string) => void;
+  onRepoSynced: (
+    repo: RepoSummary,
+    url: string,
+    sourceProjectId?: string,
+    options?: { allowAttachToOrigin?: boolean }
+  ) => void;
   onSelectProject: (project: ProjectData) => void;
   onPullProject?: (project: ProjectData) => void;
   onDeleteProject?: (projectId: string) => void;
@@ -285,7 +290,7 @@ export function RepoView({
 
   const selectedFileStatus = selectedFile ? changeStatusMap.get(selectedFile.path) : undefined;
 
-  const executeClone = async (rawTarget: string) => {
+  const executeClone = async (rawTarget: string, allowAttachToOrigin = false) => {
     const cleaned = normalizeGitHubRepoUrl(rawTarget);
     if (!cleaned || syncingRef.current) return;
     const originProjectId = project.id;
@@ -297,7 +302,7 @@ export function RepoView({
     setSyncing('clone');
     try {
       const res = await cloneRepoApi(cleaned, settings);
-      onRepoSynced(res.repo, res.repo.url, originProjectId);
+      onRepoSynced(res.repo, res.repo.url, originProjectId, { allowAttachToOrigin });
       setAddingNew(false);
       setNotice(
         res.action === 'pulled'
@@ -321,13 +326,13 @@ export function RepoView({
     if (!autoCloneUrl || lastAutoCloneRef.current === autoCloneUrl) return;
     lastAutoCloneRef.current = autoCloneUrl;
     onAutoCloneConsumed?.();
-    void executeClone(autoCloneUrl);
+    void executeClone(autoCloneUrl, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoCloneUrl]);
 
   const handleClone = async (e: React.FormEvent) => {
     e.preventDefault();
-    await executeClone(urlInput);
+    await executeClone(urlInput, false);
   };
 
   const handlePull = async () => {
@@ -361,7 +366,7 @@ export function RepoView({
         repo = cloned.repo;
         tokenIgnored = Boolean(cloned.tokenIgnored);
       }
-      onRepoSynced(repo, repo.url, originProjectId);
+      onRepoSynced(repo, repo.url, originProjectId, { allowAttachToOrigin: true });
       setNotice('آخرین تغییرات با Pull دریافت شد.');
       if (tokenIgnored) {
         setTokenWarning(
@@ -466,16 +471,12 @@ export function RepoView({
                 className="flex items-center gap-2 text-[13px] sm:text-sm font-semibold text-slate-900 dark:text-slate-100"
               >
                 <FolderPlus className="w-4 h-4 text-emerald-600 dark:text-[#00d294] shrink-0" />
-                <span>
-                  {project.repoId
-                    ? 'کلون ریپازیتوری جدید (ساخت پروژه مستقل)'
-                    : 'آدرس HTTPS ریپازیتوری گیت‌هاب'}
-                </span>
+                <span>کلون ریپازیتوری جدید (ساخت پروژه مستقل)</span>
               </label>
               <p className="text-[11.5px] text-slate-500 dark:text-slate-400 leading-5">
                 {project.repoId
                   ? 'لینک ریپازیتوری جدید را وارد کنید تا بدون آسیب به مخزن فعلی، یک پروژه جدا با نقشه راه، نقد، ایده‌ها و چت اختصاصی ساخته و فعال شود.'
-                  : 'لینک مخزن گیت‌هاب را وارد کنید تا کد کامل آن کلون شود و همه بخش‌های هوش مصنوعی روی آن تنظیم شوند.'}
+                  : 'لینک مخزن گیت‌هاب را وارد کنید تا یک پروژه جداگانه ساخته و فعال شود؛ پروژه مستقل و ایده‌های فعلی شما دست‌نخورده باقی می‌مانند.'}
               </p>
             </div>
             {project.repoId && (
@@ -529,7 +530,7 @@ export function RepoView({
               ) : (
                 <DownloadCloud className="w-4 h-4" />
               )}
-              <span>{project.repoId ? 'کلون و افزودن پروژه' : 'کلون ریپازیتوری'}</span>
+              <span>کلون و افزودن پروژه</span>
             </button>
           </div>
         </form>

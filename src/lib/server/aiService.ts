@@ -3,11 +3,24 @@ import { sanitizeApiKey } from '@/lib/aiKeyConfig';
 
 export type AIProvider = 'server_gemini' | 'gemini' | 'openai' | 'anthropic' | 'custom';
 
+export type MultiModelMode = 'failover' | 'synthesize';
+
+export interface AIKeyPoolItem {
+  id?: string;
+  label?: string;
+  provider: Exclude<AIProvider, 'server_gemini'>;
+  apiKey: string;
+  model?: string;
+  baseUrl?: string;
+}
+
 export interface AIConfigInput {
   provider: AIProvider;
   model?: string;
   baseUrl?: string;
   apiKey?: string;
+  keyPool?: AIKeyPoolItem[];
+  multiModelMode?: MultiModelMode;
 }
 
 export interface ChatAttachmentInput {
@@ -128,6 +141,42 @@ function validateCustomBaseUrl(rawUrl?: string): string {
   return parsed.toString().replace(/\/+$/, '');
 }
 
+function decodeKeyPoolHeader(rawHeader: string | string[] | undefined): AIKeyPoolItem[] {
+  const str = Array.isArray(rawHeader) ? rawHeader[0] : rawHeader;
+  if (!str || typeof str !== 'string' || str.length > 16_000) return [];
+  try {
+    const json = Buffer.from(str.trim(), 'base64').toString('utf-8');
+    const parsed = JSON.parse(json) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    const allowed: Array<Exclude<AIProvider, 'server_gemini'>> = [
+      'gemini',
+      'openai',
+      'anthropic',
+      'custom',
+    ];
+    const out: AIKeyPoolItem[] = [];
+    for (const item of parsed.slice(0, 10)) {
+      if (!item || typeof item !== 'object') continue;
+      const obj = item as Record<string, unknown>;
+      const provider = String(obj.provider || '').trim() as Exclude<AIProvider, 'server_gemini'>;
+      if (!allowed.includes(provider)) continue;
+      const apiKey = sanitizeApiKey(String(obj.apiKey || ''));
+      if (!apiKey) continue;
+      out.push({
+        id: typeof obj.id === 'string' ? obj.id.slice(0, 40) : undefined,
+        label: typeof obj.label === 'string' ? obj.label.slice(0, 60) : undefined,
+        provider,
+        apiKey,
+        model: typeof obj.model === 'string' ? obj.model.trim().slice(0, 100) : undefined,
+        baseUrl: typeof obj.baseUrl === 'string' ? obj.baseUrl.trim().slice(0, 200) : undefined,
+      });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
 export function extractAIConfigFromRequest(
   headers: Record<string, string | string[] | undefined>,
   bodyConfig?: Partial<AIConfigInput>
@@ -158,8 +207,14 @@ export function extractAIConfigFromRequest(
 
   const model = typeof bodyConfig?.model === 'string' ? bodyConfig.model.trim() : undefined;
   const baseUrl = typeof bodyConfig?.baseUrl === 'string' ? bodyConfig.baseUrl.trim() : undefined;
+  const keyPool = decodeKeyPoolHeader(headers['x-ai-key-pool']);
+  const modeHeader = Array.isArray(headers['x-ai-multi-mode'])
+    ? headers['x-ai-multi-mode'][0]
+    : headers['x-ai-multi-mode'];
+  const rawMode = String(bodyConfig?.multiModelMode || modeHeader || 'failover').trim();
+  const multiModelMode: MultiModelMode = rawMode === 'synthesize' ? 'synthesize' : 'failover';
 
-  return { provider, model, baseUrl, apiKey };
+  return { provider, model, baseUrl, apiKey, keyPool, multiModelMode };
 }
 
 const SERVER_GEMINI_PRIMARY = 'gemini-3.5-flash-lite';
@@ -502,7 +557,7 @@ function extractErrorMessageFromJson(data: unknown, fallback: string): string {
   return fallback;
 }
 
-export async function runAIText(params: {
+async function runSingleAIText(params: {
   config: AIConfigInput;
   systemInstruction: string;
   messages: ChatMessageInput[];
@@ -813,6 +868,156 @@ export async function runAIText(params: {
   const text = data.choices?.[0]?.message?.content?.trim();
   if (!text) throw new Error('پاسخ خالی از سرویس هوش مصنوعی دریافت شد.');
   return text;
+}
+
+function buildProviderCandidates(config: AIConfigInput): Array<{ label: string; cfg: AIConfigInput }> {
+  const candidates: Array<{ label: string; cfg: AIConfigInput }> = [];
+  const seen = new Set<string>();
+
+  const pushUnique = (label: string, cfg: AIConfigInput) => {
+    const keySig =
+      cfg.provider === 'server_gemini'
+        ? `server_gemini::${cfg.model || 'default'}`
+        : `${cfg.provider}::${cfg.baseUrl || ''}::${cfg.model || ''}::${(cfg.apiKey || '').slice(0, 12)}::${(cfg.apiKey || '').slice(-4)}`;
+    if (seen.has(keySig)) return;
+    seen.add(keySig);
+    candidates.push({ label, cfg: { ...cfg, keyPool: undefined } });
+  };
+
+  pushUnique(
+    config.provider === 'server_gemini'
+      ? 'Gemini (پیش‌فرض)'
+      : `${config.provider}${config.model ? ` / ${config.model}` : ''}`,
+    config
+  );
+
+  for (const item of config.keyPool || []) {
+    if (!item.apiKey) continue;
+    pushUnique(
+      item.label || `${item.provider}${item.model ? ` / ${item.model}` : ''}`,
+      {
+        provider: item.provider,
+        apiKey: item.apiKey,
+        model: item.model,
+        baseUrl: item.baseUrl,
+      }
+    );
+  }
+
+  // Always keep server_gemini as a last-resort backup when configured on the server
+  if (config.provider !== 'server_gemini' && process.env.GEMINI_API_KEY?.trim()) {
+    pushUnique('Gemini (پشتیبان سرور)', { provider: 'server_gemini' });
+  }
+
+  return candidates;
+}
+
+export interface MultiModelResult {
+  text: string;
+  modelsUsed: string[];
+}
+
+export async function runAITextWithMeta(params: {
+  config: AIConfigInput;
+  systemInstruction: string;
+  messages: ChatMessageInput[];
+  jsonMode?: boolean;
+  timeoutMs?: number;
+  allowCouncil?: boolean;
+}): Promise<MultiModelResult> {
+  const candidates = buildProviderCandidates(params.config);
+  const useCouncil =
+    params.allowCouncil === true &&
+    params.config.multiModelMode === 'synthesize' &&
+    candidates.length >= 2;
+
+  if (useCouncil) {
+    const panel = candidates.slice(0, 3);
+    const settled = await Promise.allSettled(
+      panel.map((entry) =>
+        runSingleAIText({
+          config: entry.cfg,
+          systemInstruction: params.systemInstruction,
+          messages: params.messages,
+          jsonMode: params.jsonMode,
+          timeoutMs: params.timeoutMs ?? 45_000,
+        }).then((text) => ({ label: entry.label, cfg: entry.cfg, text }))
+      )
+    );
+
+    const successes = settled
+      .filter((r): r is PromiseFulfilledResult<{ label: string; cfg: AIConfigInput; text: string }> => r.status === 'fulfilled')
+      .map((r) => r.value);
+
+    if (successes.length >= 2) {
+      const synthesisPrompt = [
+        'پاسخ‌های زیر از چند کلید/مدل هوش مصنوعی مختلف به صورت همزمان تولید شده‌اند.',
+        'وظیفه تو ترکیب بهترین نکات، دقیق‌ترین فایل‌ها، و حذف خطاها یا تناقض‌ها در **یک پاسخ نهایی یکپارچه و برتر** است.',
+        params.jsonMode
+          ? 'خروجی نهایی باید دقیقاً همان ساختار JSON خواسته‌شده و کاملاً معتبر باشد (بدون هیچ متن اضافه‌ای بیرون از JSON).'
+          : 'خروجی نهایی را تمیز، دقیق و به فارسی روان بنویس و اشاره کن چند دیدگاه ترکیب شده‌اند.',
+        ...successes.map((s, idx) => `\n=== دیدگاه ${idx + 1} (${s.label}) ===\n${s.text.slice(0, 14_000)}`),
+      ].join('\n');
+
+      try {
+        const synthesized = await runSingleAIText({
+          config: successes[0].cfg,
+          systemInstruction: params.systemInstruction,
+          messages: [{ role: 'user', content: synthesisPrompt }],
+          jsonMode: params.jsonMode,
+          timeoutMs: params.timeoutMs ?? 45_000,
+        });
+        return {
+          text: synthesized,
+          modelsUsed: successes.map((s) => s.label),
+        };
+      } catch {
+        return {
+          text: successes[0].text,
+          modelsUsed: [successes[0].label],
+        };
+      }
+    }
+
+    if (successes.length === 1) {
+      return {
+        text: successes[0].text,
+        modelsUsed: [successes[0].label],
+      };
+    }
+  }
+
+  let lastErr: unknown = null;
+  for (const entry of candidates) {
+    try {
+      const text = await runSingleAIText({
+        config: entry.cfg,
+        systemInstruction: params.systemInstruction,
+        messages: params.messages,
+        jsonMode: params.jsonMode,
+        timeoutMs: params.timeoutMs,
+      });
+      return { text, modelsUsed: [entry.label] };
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+
+  throw lastErr instanceof Error
+    ? lastErr
+    : new Error('هیچ‌کدام از کلیدهای هوش مصنوعی فعال پاسخ ندادند.');
+}
+
+export async function runAIText(params: {
+  config: AIConfigInput;
+  systemInstruction: string;
+  messages: ChatMessageInput[];
+  jsonMode?: boolean;
+  timeoutMs?: number;
+  allowCouncil?: boolean;
+}): Promise<string> {
+  const res = await runAITextWithMeta(params);
+  return res.text;
 }
 
 function tryParseJsonCandidate<T>(candidate: string): { ok: true; value: T } | { ok: false } {

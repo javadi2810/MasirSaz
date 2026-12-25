@@ -1,5 +1,7 @@
 import type {
   AISettings,
+  AISuggestedIdea,
+  ChatArtifact,
   ChatAttachment,
   ChatMessage,
   IdeaEvaluation,
@@ -43,10 +45,32 @@ function serializeHistoryForApi(
   });
 }
 
+function encodeKeyPoolHeader(settings: AISettings): string | null {
+  const enabled = (settings.keyPool || []).filter(
+    (entry) => entry.enabled !== false && sanitizeApiKey(entry.apiKey)
+  );
+  if (enabled.length === 0) return null;
+  const payload = enabled.slice(0, 10).map((entry) => ({
+    id: entry.id,
+    label: entry.label,
+    provider: entry.provider,
+    apiKey: sanitizeApiKey(entry.apiKey),
+    model: entry.model.trim() || undefined,
+    baseUrl: entry.baseUrl.trim() || undefined,
+  }));
+  const json = JSON.stringify(payload);
+  // Safe base64 encoding for UTF-8 labels
+  const bytes = new TextEncoder().encode(json);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+  return btoa(binary);
+}
+
 function buildAIHeaders(settings: AISettings): Record<string, string> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     'x-ai-provider': settings.provider,
+    'x-ai-multi-mode': settings.multiModelMode === 'synthesize' ? 'synthesize' : 'failover',
   };
   if (settings.provider !== 'server_gemini') {
     const keyErr = validateHeaderSafeToken(settings.apiKey, 'کلید API');
@@ -55,6 +79,10 @@ function buildAIHeaders(settings: AISettings): Record<string, string> {
     if (cleanedKey) {
       headers['x-ai-api-key'] = cleanedKey;
     }
+  }
+  const encodedPool = encodeKeyPoolHeader(settings);
+  if (encodedPool) {
+    headers['x-ai-key-pool'] = encodedPool;
   }
   const cleanedGh = sanitizeApiKey(settings.githubToken);
   if (cleanedGh && !validateHeaderSafeToken(cleanedGh, 'توکن گیت‌هاب')) {
@@ -88,6 +116,7 @@ function buildAIConfigBody(settings: AISettings) {
     provider: settings.provider,
     model: settings.model.trim() || undefined,
     baseUrl: settings.baseUrl.trim() || undefined,
+    multiModelMode: settings.multiModelMode === 'synthesize' ? 'synthesize' : 'failover',
   };
 }
 
@@ -230,6 +259,7 @@ export async function testAIConnectionApi(
 export async function generateRoadmapApi(params: {
   settings: AISettings;
   projectName: string;
+  mainGoal?: string;
   ideas: string;
   goals?: import('../types').GoalItem[];
   ideaItems?: IdeaItem[];
@@ -239,6 +269,7 @@ export async function generateRoadmapApi(params: {
 }): Promise<{
   roadmap: Omit<ProjectRoadmap, 'updatedAt'>;
   referencedFiles: string[];
+  modelsUsed?: string[];
 }> {
   const res = await fetch('/api/ai/generate-roadmap', {
     method: 'POST',
@@ -246,6 +277,7 @@ export async function generateRoadmapApi(params: {
     body: JSON.stringify({
       aiConfig: buildAIConfigBody(params.settings),
       projectName: params.projectName,
+      mainGoal: params.mainGoal || '',
       ideas: params.ideas,
       goals: params.goals || [],
       ideaItems: params.ideaItems || [],
@@ -579,6 +611,7 @@ export async function refineStageApi(params: {
 export async function chatWithProjectApi(params: {
   settings: AISettings;
   projectName: string;
+  mainGoal?: string;
   ideas: string;
   goals?: import('../types').GoalItem[];
   ideaItems?: IdeaItem[];
@@ -588,13 +621,20 @@ export async function chatWithProjectApi(params: {
   repoId?: string;
   roadmap: ProjectRoadmap;
   history: ChatMessage[];
-}): Promise<{ reply: string; referencedFiles: string[] }> {
+}): Promise<{
+  reply: string;
+  referencedFiles: string[];
+  artifacts?: ChatArtifact[];
+  imageRequest?: { prompt: string; aspectRatio: string } | null;
+  modelsUsed?: string[];
+}> {
   const res = await fetch('/api/ai/chat', {
     method: 'POST',
     headers: buildAIHeaders(params.settings),
     body: JSON.stringify({
       aiConfig: buildAIConfigBody(params.settings),
       projectName: params.projectName,
+      mainGoal: params.mainGoal || '',
       ideas: params.ideas,
       goals: params.goals || [],
       ideaItems: params.ideaItems || [],
@@ -842,4 +882,107 @@ export async function runBrowserTestApi(params: {
   return parseResponse(res);
 }
 
+export async function deleteRepoApi(repoId: string): Promise<{ ok: boolean }> {
+  const res = await fetch(`/api/repos/${encodeURIComponent(repoId)}`, {
+    method: 'DELETE',
+    cache: 'no-store',
+  });
+  return parseResponse(res);
+}
 
+export async function goalAdvisorApi(params: {
+  settings: AISettings;
+  projectName: string;
+  mainGoal: string;
+  repoId?: string;
+  ideaItems?: IdeaItem[];
+  roadmap?: ProjectRoadmap;
+  history: Array<{ role: 'user' | 'assistant'; content: string }>;
+}): Promise<{
+  reply: string;
+  suggestedMainGoal: string | null;
+  keyHighlights: string[];
+  referencedFiles: string[];
+  modelsUsed?: string[];
+}> {
+  const res = await fetch('/api/ai/goal-advisor', {
+    method: 'POST',
+    headers: buildAIHeaders(params.settings),
+    body: JSON.stringify({
+      aiConfig: buildAIConfigBody(params.settings),
+      projectName: params.projectName,
+      mainGoal: params.mainGoal,
+      repoId: params.repoId,
+      ideaItems: params.ideaItems || [],
+      roadmap: params.roadmap || null,
+      history: params.history.slice(-10).map((m) => ({
+        role: m.role,
+        content: m.content,
+      })),
+    }),
+  });
+  return parseResponse(res);
+}
+
+export async function ideasChatApi(params: {
+  settings: AISettings;
+  projectName: string;
+  mainGoal?: string;
+  repoId?: string;
+  ideaItems?: IdeaItem[];
+  roadmap?: ProjectRoadmap;
+  focusSection?: string;
+  mode?: 'chat' | 'propose_ideas';
+  history: Array<{ role: 'user' | 'assistant'; content: string }>;
+}): Promise<{
+  reply: string;
+  suggestedIdeas: AISuggestedIdea[];
+  referencedFiles: string[];
+  modelsUsed?: string[];
+}> {
+  const res = await fetch('/api/ai/ideas-chat', {
+    method: 'POST',
+    headers: buildAIHeaders(params.settings),
+    body: JSON.stringify({
+      aiConfig: buildAIConfigBody(params.settings),
+      projectName: params.projectName,
+      mainGoal: params.mainGoal || '',
+      repoId: params.repoId,
+      ideaItems: params.ideaItems || [],
+      roadmap: params.roadmap || null,
+      focusSection: params.focusSection || '',
+      mode: params.mode || 'chat',
+      history: params.history.slice(-14).map((m) => ({
+        role: m.role,
+        content: m.content,
+      })),
+    }),
+  });
+  return parseResponse(res);
+}
+
+export async function generateImageApi(params: {
+  settings: AISettings;
+  prompt: string;
+  aspectRatio?: '1:1' | '16:9' | '9:16' | '4:3' | '3:4' | '3:2' | '2:3';
+}): Promise<{
+  dataUrl: string;
+  mimeType: string;
+  aspectRatio: string;
+  prompt: string;
+}> {
+  const res = await fetchWithTimeout(
+    '/api/ai/generate-image',
+    {
+      method: 'POST',
+      headers: buildAIHeaders(params.settings),
+      body: JSON.stringify({
+        aiConfig: buildAIConfigBody(params.settings),
+        prompt: params.prompt,
+        aspectRatio: params.aspectRatio || '16:9',
+      }),
+    },
+    95_000
+  );
+  return parseResponse(res);
+}

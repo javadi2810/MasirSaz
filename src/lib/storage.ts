@@ -14,6 +14,8 @@ export const DEFAULT_AI_SETTINGS: AISettings = {
   apiKey: '',
   githubToken: '',
   providerConfigs: {},
+  keyPool: [],
+  multiModelMode: 'failover',
 };
 
 export function createDefaultProject(): ProjectData {
@@ -22,9 +24,13 @@ export function createDefaultProject(): ProjectData {
     id: 'proj_default',
     name: 'پروژه جدید من',
     repoUrl: '',
+    mainGoal: '',
+    goalChatHistory: [],
     ideas: '',
     goals: [],
     ideaItems: [],
+    aiSuggestedIdeas: [],
+    ideasChatHistory: [],
     roadmap: {
       summary: '',
       visionNotes: '',
@@ -41,7 +47,7 @@ export function createDefaultProject(): ProjectData {
         id: 'welcome_msg_default',
         role: 'assistant',
         content:
-          'سلام! برای شروع، از تب **«ریپازیتوری»** لینک گیت‌هاب پروژه‌ات را کلون کن (فقط دسترسی خواندنی: Clone و Pull). بعد در تب **«ایده‌ها»** قبل از ثبت هر ایده جدید می‌توانی آن را با من بررسی کنی و هر وقت آماده بود، نقشه راه کامل و پرامپت‌های هر مرحله را بسازی.',
+          'سلام! من دستیار کامل پروژه تو هستم. می‌توانی ریپازیتوری گیت‌هاب را کلون کنی یا حتی **یک پروژه کاملاً مستقل از صفر** بسازی، هدف اصلی‌ات را بنویسی، نقشه راه کامل و پرامپت‌ها را تولید کنی، و همین‌جا فایل‌های قابل دانلود (JSON، PDF، Markdown، کد و حتی تصویر) بسازی.',
         createdAt: now,
       },
     ],
@@ -60,8 +66,12 @@ export function loadProjects(): ProjectData[] {
     }
     return parsed.map((p) => ({
       ...p,
+      mainGoal: typeof p.mainGoal === 'string' ? p.mainGoal : '',
+      goalChatHistory: Array.isArray(p.goalChatHistory) ? p.goalChatHistory : [],
       goals: Array.isArray(p.goals) ? p.goals : [],
       ideaItems: normalizeIdeaNumbers(Array.isArray(p.ideaItems) ? p.ideaItems : []),
+      aiSuggestedIdeas: Array.isArray(p.aiSuggestedIdeas) ? p.aiSuggestedIdeas : [],
+      ideasChatHistory: Array.isArray(p.ideasChatHistory) ? p.ideasChatHistory : [],
       review: p.review && typeof p.review === 'object'
         ? {
             critique: p.review.critique || null,
@@ -104,18 +114,34 @@ export function loadProjects(): ProjectData[] {
 
 function stripHeavyAttachmentsForStorage(messages: ProjectData['chatHistory']) {
   return (messages || []).map((m) => {
-    if (!m.attachments || m.attachments.length === 0) return m;
+    const nextAttachments =
+      m.attachments && m.attachments.length > 0
+        ? m.attachments.map((att) => ({
+            id: att.id,
+            name: att.name,
+            mimeType: att.mimeType,
+            size: att.size,
+            kind: att.kind,
+            data: att.kind === 'image' && att.data && att.data.length < 180_000 ? att.data : undefined,
+          }))
+        : undefined;
+    const nextImages =
+      m.generatedImages && m.generatedImages.length > 0
+        ? m.generatedImages.filter((img) => img.dataUrl && img.dataUrl.length < 260_000)
+        : undefined;
+    const nextArtifacts =
+      m.artifacts && m.artifacts.length > 0
+        ? m.artifacts.map((art) =>
+            art.content.length > 100_000
+              ? { ...art, content: art.content.slice(0, 100_000) }
+              : art
+          )
+        : undefined;
     return {
       ...m,
-      attachments: m.attachments.map((att) => ({
-        id: att.id,
-        name: att.name,
-        mimeType: att.mimeType,
-        size: att.size,
-        kind: att.kind,
-        // Keep tiny image previews (< 180 KB base64) so thumbnails survive reloads
-        data: att.kind === 'image' && att.data && att.data.length < 180_000 ? att.data : undefined,
-      })),
+      attachments: nextAttachments,
+      generatedImages: nextImages && nextImages.length > 0 ? nextImages : undefined,
+      artifacts: nextArtifacts,
     };
   });
 }
@@ -125,6 +151,12 @@ export function saveProjects(projects: ProjectData[]): boolean {
     const slim = projects.map((p) => ({
       ...p,
       chatHistory: stripHeavyAttachmentsForStorage(p.chatHistory),
+      goalChatHistory: p.goalChatHistory
+        ? stripHeavyAttachmentsForStorage(p.goalChatHistory)
+        : undefined,
+      ideasChatHistory: p.ideasChatHistory
+        ? stripHeavyAttachmentsForStorage(p.ideasChatHistory)
+        : undefined,
       ideaItems: (p.ideaItems || []).map((idea) => ({
         ...idea,
         chatHistory: idea.chatHistory

@@ -12,6 +12,7 @@ export async function POST(req: NextRequest) {
 
     const config = extractAIConfigFromRequest(headersToRecord(req.headers), body?.aiConfig);
     const projectName = String(body?.projectName || 'پروژه').slice(0, 120);
+    const mainGoal = String(body?.mainGoal || '').slice(0, 8000);
     const ideas = String(body?.ideas || '').slice(0, 12000);
     const goals = Array.isArray(body?.goals) ? body.goals.slice(0, 40) : [];
     const ideaItems = Array.isArray(body?.ideaItems) ? body.ideaItems.slice(0, 60) : [];
@@ -19,8 +20,8 @@ export async function POST(req: NextRequest) {
     const mode = body?.mode === 'update' ? 'update' : 'create';
     const currentRoadmap = body?.currentRoadmap || null;
 
-    if (!ideas.trim() && goals.length === 0 && ideaItems.length === 0 && !repoId) {
-      return NextResponse.json({ error: 'لطفاً حداقل یک هدف، ایده یا یک ریپازیتوری کلون‌شده وارد کنید.' }, { status: 400 });
+    if (!mainGoal.trim() && !ideas.trim() && goals.length === 0 && ideaItems.length === 0 && !repoId) {
+      return NextResponse.json({ error: 'لطفاً حداقل هدف اصلی سایت، یک ایده یا یک ریپازیتوری کلون‌شده وارد کنید.' }, { status: 400 });
     }
 
     const normalizedIdeas: Array<{
@@ -69,7 +70,8 @@ export async function POST(req: NextRequest) {
     const isFromScratch = !repoId;
 
     const combinedIdeasText = [
-      normalizedGoals.length > 0 ? `اهداف اصلی پروژه:\n${goalsContext}` : '',
+      mainGoal.trim() ? `هدف اصلی وب‌سایت (اولویت اول طراحی کل نقشه راه):\n${mainGoal.trim()}` : '',
+      normalizedGoals.length > 0 ? `اهداف کلیدی:\n${goalsContext}` : '',
       ideas.trim() ? `یادداشت و استراتژی کلی:\n${ideas.trim()}` : '',
       normalizedIdeas.length > 0
         ? `لیست ایده‌های ساختاریافته (شماره‌گذاری‌شده):\n${normalizedIdeas
@@ -110,7 +112,7 @@ export async function POST(req: NextRequest) {
     }
 
     const systemInstruction = `تو یک معمار نرم‌افزار ارشد و مشاور محصول هستی.
-وظیفه تو ساخت یا به‌روزرسانی یک نقشه راه **بسیار عمیق، حرفه‌ای، دقیق و کاملاً اجرایی** به زبان فارسی برای پروژه «${projectName}» بر اساس **اهداف اصلی کاربر**، **تمام ایده‌ها**${isFromScratch ? ' (در حالت ساخت وب‌سایت کامل از صفر بدون کد قبلی!)' : ' و **کد واقعی ریپازیتوری**'} است.
+وظیفه تو ساخت یا به‌روزرسانی یک نقشه راه **بسیار عمیق، حرفه‌ای، دقیق و کاملاً اجرایی** به زبان فارسی برای پروژه «${projectName}» بر اساس **هدف اصلی وب‌سایت**، **تمام ایده‌ها**${isFromScratch ? ' (در حالت ساخت وب‌سایت کامل از صفر بدون کد قبلی!)' : ' و **کد واقعی ریپازیتوری**'} است.
 اصلاً سطحی و خلاصه ننویس! هر مرحله باید دقیقاً طوری توضیح داده شود که یک برنامه‌نویس بداند چرا لازم است، در خدمت کدام هدف یا ایده است، کدام فایل‌ها ساخته یا ویرایش می‌شوند، چه معیاری برای تمام شدن دارد، و با کپی کردن پرامپتش مستقیم بتواند آن را به هوش مصنوعی کدنویس بدهد.
 ${isFromScratch ? '\nحالت ساخت از صفر: هنوز ریپازیتوری گیت‌هاب ساخته/کلون نشده است. پس نقشه راه را کاملاً از روز صفر شروع کن: (فاز ۱) انتخاب استک و راه‌اندازی پروژه/طراحی ساختار پوشه‌ها، (فاز ۲) طراحی دیتابیس و بک‌اند/API و احراز هویت در صورت نیاز، (فاز ۳) ساخت صفحات اصلی و ویژگی‌های کلیدی بر اساس اهداف و ایده‌ها، (فاز ۴) پولیش، تست، سئو، موبایل و استقرار نهایی. برای هر مرحله مسیر فایل‌های پیشنهادی استاندارد و یک پرامپت کامل ساخت از صفر بنویس.' : ''}
 
@@ -118,8 +120,8 @@ ${isFromScratch ? '\nحالت ساخت از صفر: هنوز ریپازیتور�
 1. خروجی باید فقط یک JSON معتبر باشد (بدون توضیح اضافه بیرون از JSON).
 2. ساختار JSON دقیقاً این باشد:
 {
-  "summary": "تحلیل جامع و شفاف فارسی از وضعیت واقعی پروژه، هم‌راستایی با اهداف کاربر و مسیر رسیدن به هدف (۴ تا ۶ جمله)",
-  "visionNotes": "جمع‌بندی اهداف، استراتژی محصول، اولویت‌بندی فازها و نکات کلیدی که نباید فراموش شوند",
+  "summary": "تحلیل جامع و شفاف فارسی از وضعیت واقعی پروژه، الان کجای کاریم، هم‌راستایی با هدف اصلی سایت و مسیر رسیدن به هدف (۴ تا ۶ جمله)",
+  "visionNotes": "جمع‌بندی هدف اصلی، استراتژی محصول، اولویت‌بندی فازها و نکات کلیدی که نباید فراموش شوند",
   "phases": [
     {
       "id": "phase-1",
@@ -129,7 +131,7 @@ ${isFromScratch ? '\nحالت ساخت از صفر: هنوز ریپازیتور�
         {
           "id": "stage-1-1",
           "title": "عنوان دقیق و عملیاتی این مرحله",
-          "description": "توضیح کامل فارسی (۳ تا ۵ جمله): چرا این مرحله برای رسیدن به اهداف/ایده‌ها ضروری است و بعد از انجام دقیقاً چه تغییری رخ می‌دهد.",
+          "description": "توضیح کامل فارسی (۳ تا ۵ جمله): این بخش دقیقاً چیکار می‌کند، چرا برای رسیدن به هدف ضروری است و بعد از انجام چه تغییری رخ می‌دهد.",
           "priority": "critical",
           "relatedGoalIds": ["goal_id_1"],
           "relatedIdeaNumbers": [1, 3],
@@ -157,8 +159,9 @@ ${isFromScratch ? '\nحالت ساخت از صفر: هنوز ریپازیتور�
 10. بین ۳ تا ۶ فاز بساز و هر فاز ۲ تا ۴ مرحله باکیفیت و واقعی داشته باشد.`;
 
     const userPrompt = [
-      `حالت درخواست: ${mode === 'update' ? 'به‌روزرسانی نقشه راه فعلی بر اساس اهداف و ایده‌های جدید (با حفظ مراحل انجام‌شده)' : isFromScratch ? 'ساخت نقشه راه کامل وب‌سایت از صفر بر اساس اهداف و ایده‌ها' : 'ساخت نقشه راه کامل و حرفه‌ای جدید'}`,
-      `اهداف اصلی پروژه (اولویت اول طراحی نقشه راه):\n${goalsContext}`,
+      `حالت درخواست: ${mode === 'update' ? 'به‌روزرسانی نقشه راه فعلی بر اساس هدف اصلی و ایده‌های جدید (با حفظ مراحل انجام‌شده)' : isFromScratch ? 'ساخت نقشه راه کامل وب‌سایت از صفر بر اساس هدف اصلی و ایده‌ها' : 'ساخت نقشه راه کامل و حرفه‌ای جدید'}`,
+      mainGoal.trim() ? `هدف اصلی وب‌سایت:\n${mainGoal.trim()}` : '',
+      `اهداف کلیدی:\n${goalsContext}`,
       `ایده‌ها و استراتژی کاربر:\n${combinedIdeasText || '(هنوز ایده‌ای نوشته نشده؛ بر اساس اهداف یا خود ریپازیتوری یک نقشه راه حرفه‌ای بساز)'}`,
       currentRoadmap && mode === 'update'
         ? `نقشه راه فعلی (مراحل done: true حفظ شوند):\n${JSON.stringify(currentRoadmap).slice(0, 14000)}`
@@ -175,6 +178,7 @@ ${isFromScratch ? '\nحالت ساخت از صفر: هنوز ریپازیتور�
       systemInstruction,
       messages: [{ role: 'user', content: userPrompt }],
       jsonMode: true,
+      allowCouncil: true,
     });
 
     const parsed = parseJsonFromAI<{

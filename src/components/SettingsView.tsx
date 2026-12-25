@@ -24,6 +24,7 @@ import { testAIConnectionApi } from '@/lib/api';
 import { SectionHelpButton } from '@/components/SectionHelpButton';
 import { PWAInstallButton } from '@/components/PWAInstallButton';
 import { ApiKeyGuideModal } from '@/components/ApiKeyGuideModal';
+import { KeyPoolManager } from '@/components/settings/KeyPoolManager';
 import {
   applyGuidePreset,
   CUSTOM_PROVIDER_PRESETS,
@@ -903,6 +904,8 @@ export function SettingsView({
           <span>کلیدها فقط در مرورگر خودتان ذخیره می‌شوند.</span>
         </p>
       </section>
+
+      <KeyPoolManager settings={settings} onChangeSettings={onChangeSettings} />
 
       {/* Theme & backup */}
       <section className="rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#18181b] p-3.5 sm:p-5 space-y-4 sm:space-y-5">

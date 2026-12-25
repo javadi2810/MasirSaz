@@ -1,4 +1,4 @@
-const CACHE_NAME = 'masirsaz-pwa-v19';
+const CACHE_NAME = 'masirsaz-pwa-v20';
 const APP_SHELL = [
   '/',
   '/manifest.webmanifest',
@@ -41,27 +41,29 @@ self.addEventListener('fetch', (event) => {
   // Never cache API calls (AI, Git clone/pull, repo tree/files, health)
   if (url.pathname.startsWith('/api/')) return;
 
-  // Navigation requests: network-first, fallback to cached shell when offline
-  if (request.mode === 'navigate') {
+  // Navigation & static Next.js chunks: network-first, fallback to cache offline
+  if (request.mode === 'navigate' || url.pathname.startsWith('/_next/static/')) {
     event.respondWith(
       fetch(request)
         .then((response) => {
           if (response && response.status === 200) {
             const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put('/', copy)).catch(() => {});
+            const key = request.mode === 'navigate' ? '/' : request;
+            caches.open(CACHE_NAME).then((cache) => cache.put(key, copy)).catch(() => {});
           }
           return response;
         })
         .catch(() =>
-          caches.match(request).then((cached) => cached || caches.match('/'))
+          caches
+            .match(request)
+            .then((cached) => cached || (request.mode === 'navigate' ? caches.match('/') : undefined))
         )
     );
     return;
   }
 
-  // Static Next.js chunks, icons, images, fonts: stale-while-revalidate
+  // Icons, images, fonts, manifest: stale-while-revalidate
   if (
-    url.pathname.startsWith('/_next/static/') ||
     url.pathname.endsWith('.png') ||
     url.pathname.endsWith('.svg') ||
     url.pathname.endsWith('.ico') ||
